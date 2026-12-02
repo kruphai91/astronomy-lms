@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#e8eaff;--muted:#a5b4fc;--glass:rgba(255,255,255,.08);--line:rgba(165,180,252,.3);--accent2:#22d3ee}
+*{box-sizing:border-box}
+html{background:#070b1f}
+body{font-family:Sarabun,Tahoma,sans-serif;max-width:820px;margin:auto;padding:16px;color:var(--ink);line-height:1.6}
+
+/* ===== พื้นหลังอวกาศ ===== */
+.space{position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(ellipse at 15% 10%,rgba(168,85,247,.38),transparent 45%),
+  radial-gradient(ellipse at 85% 35%,rgba(34,211,238,.22),transparent 45%),
+  radial-gradient(ellipse at 50% 100%,rgba(236,72,153,.28),transparent 55%),
+  linear-gradient(180deg,#070b1f,#140c38 60%,#1e0b3a)}
+.stars,.stars2{position:fixed;inset:0;z-index:-1;pointer-events:none;animation:twinkle 4s ease-in-out infinite alternate}
+.stars{background-size:220px 220px;background-image:
+  radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),
+  radial-gradient(1px 1px at 90px 120px,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 160px 60px,#c7d2fe,transparent),
+  radial-gradient(1px 1px at 50px 180px,#fff,transparent),
+  radial-gradient(2px 2px at 190px 170px,#fde68a,transparent),
+  radial-gradient(1px 1px at 130px 15px,#fff,transparent)}
+.stars2{background-size:330px 330px;opacity:.8;animation-delay:2s;background-image:
+  radial-gradient(1px 1px at 60px 80px,#fff,transparent),
+  radial-gradient(2px 2px at 250px 40px,#a5f3fc,transparent),
+  radial-gradient(1.5px 1.5px at 300px 210px,#fff,transparent),
+  radial-gradient(1px 1px at 150px 290px,#fbcfe8,transparent),
+  radial-gradient(1.5px 1.5px at 20px 250px,#fff,transparent)}
+.shoot{position:fixed;width:130px;height:2px;z-index:-1;opacity:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff);transform:rotate(18deg);animation:shoot 9s linear infinite}
+@keyframes twinkle{from{opacity:.45}to{opacity:1}}
+@keyframes shoot{0%{left:-15%;top:6%;opacity:0}2%{opacity:1}12%{left:110%;top:40%;opacity:0}100%{left:110%;top:40%;opacity:0}}
+@keyframes float{50%{transform:translateY(-7px)}}
+
+/* ===== ภาพหัวเรื่อง ===== */
+.hero{border-radius:18px;overflow:hidden;margin-bottom:12px;border:1px solid var(--line);
+  background:linear-gradient(135deg,rgba(99,102,241,.25),rgba(236,72,153,.15))}
+.hero svg{display:block;width:100%;height:auto}
+.hero .tw{animation:twinkle 2.5s ease-in-out infinite alternate}
+.hero .tw:nth-of-type(2n){animation-delay:1.2s}
+.hero .rocket{animation:float 3s ease-in-out infinite}
+
+/* ===== หัวข้อ ===== */
+h1{font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1.35rem;margin:0 0 16px;padding:14px 16px;border-radius:14px;
+  background:linear-gradient(90deg,rgba(167,139,250,.38),rgba(34,211,238,.25));border:1px solid var(--line);
+  text-shadow:0 0 14px rgba(167,139,250,.8);color:#fff}
+h1 small{display:block;font-family:Sarabun,sans-serif;font-size:.95rem;color:#c7d2fe;text-shadow:none}
+h2{font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1.1rem;margin-top:28px;padding-left:10px;border-left:4px solid var(--accent2);color:#fff}
+h2::before{content:'✦ ';color:#fcd34d}
+
+/* ===== การ์ดและช่องกรอก ===== */
+.card,.q{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card p{margin:0 0 8px}
+label{display:block;font-size:.9rem;color:var(--muted);margin-top:6px}
+input:not([type=checkbox]),textarea{width:100%;padding:12px;font-size:1rem;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.95);color:#1e1b4b;font-family:inherit}
+input:focus,textarea:focus{outline:3px solid rgba(34,211,238,.55)}
+textarea{resize:vertical;min-height:80px}
+textarea:disabled{background:rgba(255,255,255,.75);color:#1e1b4b}
+.main{width:100%;padding:14px;font-size:1.1rem;font-family:Mitr,Sarabun,sans-serif;color:#fff;border:0;border-radius:999px;margin-top:10px;cursor:pointer;
+  background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4);box-shadow:0 0 20px rgba(124,58,237,.6)}
+.main:disabled{opacity:.5}
+.err{color:#fda4af}
+.muted{color:var(--muted);font-size:.85rem}
+.hidden{display:none!important}
+
+/* ===== ใบงานถูก/ผิด (Pre-test) ===== */
+.q{display:flex;align-items:center;gap:10px}
+.n{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#1e1b4b;
+  background:radial-gradient(circle at 35% 35%,#fde68a,#f97316 60%,#7c2d12);box-shadow:0 0 10px rgba(249,115,22,.6)}
+.t{flex:1}
+.q button{flex:none;width:52px;height:52px;font-size:1.5rem;border:2px solid var(--line);border-radius:12px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.q button.on.T{background:#16a34a;border-color:#4ade80;box-shadow:0 0 14px #22c55e}
+.q button.on.F{background:#dc2626;border-color:#f87171;box-shadow:0 0 14px #ef4444}
+
+/* ===== สถานะและลิงก์ ===== */
+.status{border-radius:12px;padding:12px;margin:10px 0}
+.status.wait{background:rgba(250,204,21,.12);border:1px solid #facc15}
+.status.done{background:rgba(34,197,94,.15);border:1px solid #4ade80}
+.status p{margin:4px 0}
+.res{display:inline-block;padding:10px 16px;border-radius:999px;border:1px solid var(--accent2);color:#67e8f9;text-decoration:none;background:rgba(34,211,238,.1)}
+.diagram img{width:100%;border-radius:12px;border:2px solid var(--line);display:block;background:#fff}
+
+/* ===== ตารางติ๊ก (กิจกรรม 13.1) ไล่สีร้อน → เย็น ===== */
+#tbl .period:nth-child(1){--c:#fef08a} #tbl .period:nth-child(2){--c:#fdba74}
+#tbl .period:nth-child(3){--c:#fb7185} #tbl .period:nth-child(4){--c:#e879f9}
+#tbl .period:nth-child(5){--c:#a78bfa} #tbl .period:nth-child(6){--c:#60a5fa}
+.period{border-left:6px solid var(--c,#a78bfa)}
+.period h3{margin:0;font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1rem;color:#fff}
+.period .temp{color:var(--c);font-size:.9rem;margin:2px 0 10px}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media(min-width:700px){.items{grid-template-columns:1fr 1fr 1fr}}
+.chk{display:flex;align-items:center;gap:8px;margin:0;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:.92rem;cursor:pointer;background:rgba(255,255,255,.06);color:var(--ink)}
+.chk input{width:20px;height:20px;margin:0;flex:none;accent-color:#a78bfa}
+.chk:has(input:checked){background:rgba(124,58,237,.38);border-color:#c4b5fd}
+.chk.ok{background:rgba(34,197,94,.3)!important;border-color:#4ade80!important}
+.chk.bad{background:rgba(239,68,68,.3)!important;border-color:#f87171!important}
+.chk.miss{background:rgba(249,115,22,.15)!important;border:2px dashed #fb923c!important}
+.guide{background:rgba(34,197,94,.12);border-left:4px solid #4ade80;padding:8px 10px;margin:8px 0 0;font-size:.92rem;border-radius:6px;color:#dcfce7}
+.cooling{margin:8px 0 4px}
+.cooling .bar{height:12px;border-radius:999px;background:linear-gradient(90deg,#fef08a,#fdba74,#fb7185,#e879f9,#a78bfa,#60a5fa)}
+.cooling .lb{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-top:4px}
+
+/* ===== หน้าส่งงานเสร็จ ===== */
+#step3{text-align:center}
+#step3::before{content:'🚀';display:block;font-size:4rem;animation:float 2s ease-in-out infinite}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* ===== [เพิ่มใหม่] ปุ่มบันทึกฉบับร่าง ===== */
+.draftbar{margin-top:14px}
+.draftbar:has(+ #sendBtn.hidden){display:none}
+.main.draft{margin-top:0;background:rgba(34,211,238,.12);border:2px solid var(--accent2);color:#67e8f9;box-shadow:none}
+.main.draft:disabled{opacity:.6}
+#draftMsg{margin:6px 2px 0;text-align:center}
+#draftMsg.ok{color:#86efac}
+#draftMsg.warn{color:#fcd34d}
+#draftMsg.bad{color:#fda4af}
+#saved{display:none}
+</style>
+<style>
+  /* ---- เพิ่มสำหรับระบบ Astro LMS ---- */
+  .lms-lock-banner{position:sticky;top:0;z-index:10;margin:-16px -16px 14px;padding:10px 16px;background:rgba(52,211,153,.16);color:#a7f3d0;border-bottom:1px solid rgba(52,211,153,.45);font-weight:600;backdrop-filter:blur(8px)}
+  .lms-preview-bar{margin:-16px -16px 14px;padding:10px 16px;background:#FBBF24;color:#1f1300;font-size:.88rem}
+  .lms-preview-bar button{font:inherit;font-size:.8rem;border:1px solid #1f1300;background:transparent;border-radius:6px;padding:2px 8px;cursor:pointer}
+  .lms-locked textarea,.lms-locked input,.lms-locked select{cursor:default}
+</style>
+</head>
+<body>
+  <div class="space"></div><div class="stars"></div><div class="stars2"></div><div class="shoot"></div>
+
+<div class="hero">
+<svg viewBox="0 0 800 200" aria-hidden="true">
+  <defs>
+    <radialGradient id="pl" cx="35%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#f97316"/><stop offset="1" stop-color="#7c2d12"/>
+    </radialGradient>
+    <radialGradient id="gx" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#c4b5fd"/>
+      <stop offset=".7" stop-color="#6366f1" stop-opacity=".45"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mn" cx="35%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#0369a1"/>
+    </radialGradient>
+  </defs>
+
+  <!-- ดาวระยิบระยับ -->
+  <circle class="tw" cx="40" cy="30" r="2" fill="#fff"/>
+  <circle class="tw" cx="330" cy="160" r="1.5" fill="#fff"/>
+  <circle class="tw" cx="480" cy="30" r="2" fill="#fde68a"/>
+  <circle class="tw" cx="520" cy="170" r="1.5" fill="#fff"/>
+  <circle class="tw" cx="760" cy="180" r="2" fill="#a5f3fc"/>
+  <circle class="tw" cx="300" cy="25" r="1.5" fill="#fff"/>
+
+  <!-- กาแล็กซีกังหัน -->
+  <g transform="translate(640 100) rotate(-25)">
+    <ellipse rx="135" ry="42" fill="url(#gx)"/>
+    <ellipse rx="85" ry="24" fill="url(#gx)"/>
+    <ellipse rx="24" ry="13" fill="#fff" opacity=".9"/>
+  </g>
+
+  <!-- ดาวเคราะห์มีวงแหวน -->
+  <g transform="translate(130 105)">
+    <ellipse rx="95" ry="22" fill="none" stroke="#fcd34d" stroke-width="6" opacity=".45" transform="rotate(-15)"/>
+    <circle r="55" fill="url(#pl)"/>
+    <path d="M-52 -14 Q0 -4 52 -16" stroke="#fed7aa" stroke-width="5" fill="none" opacity=".5"/>
+    <path d="M-50 12 Q0 22 50 10" stroke="#9a3412" stroke-width="4" fill="none" opacity=".4"/>
+    <path d="M -95 0 A 95 22 0 0 0 95 0" fill="none" stroke="#fde68a" stroke-width="6" transform="rotate(-15)"/>
+  </g>
+
+  <!-- ดวงจันทร์ -->
+  <circle cx="265" cy="48" r="16" fill="url(#mn)"/>
+
+  <!-- จรวด -->
+  <g transform="translate(420 105) rotate(40)">
+    <g class="rocket">
+      <path d="M-7 22 Q0 52 7 22Z" fill="#fb923c"/>
+      <path d="M0 -40 C14 -25 14 10 10 22 L-10 22 C-14 10 -14 -25 0 -40Z" fill="#f1f5f9"/>
+      <circle cy="-10" r="7" fill="#38bdf8" stroke="#334155" stroke-width="2"/>
+      <path d="M-10 8 L-22 28 L-10 22Z M10 8 L22 28 L10 22Z" fill="#ef4444"/>
+    </g>
+  </g>
+</svg>
+</div>
+<h1 id="title"></h1>
+
+<div id="step2">
+
+  <h2>แผนภาพกำเนิดและวิวัฒนาการของเอกภพตามทฤษฎีบิกแบง</h2>
+  <div id="diagram" class="diagram"></div>
+  <h2>เอกสารความรู้เรื่อง อนุภาคมูลฐาน</h2>
+
+<style>
+  .kb-link{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
+  .kb{background:rgba(15,23,42,.72);border:1px solid rgba(34,211,238,.45);border-radius:16px;margin:10px 0;overflow:hidden;box-shadow:0 0 24px rgba(34,211,238,.15)}
+  .kb>summary{display:block;list-style:none;cursor:pointer;padding:12px 16px;font-family:Mitr,Sarabun,sans-serif;color:#fff;
+    background:linear-gradient(90deg,rgba(34,211,238,.28),rgba(167,139,250,.28))}
+  .kb>summary::-webkit-details-marker{display:none}
+  .kb>summary small{float:right;margin-top:3px;font-family:Sarabun,sans-serif;color:#a5f3fc}
+  .kb[open]>summary small::after{content:' ▲'}
+  .kb:not([open])>summary small::after{content:' ▼'}
+  .kb-body{padding:14px 16px;font-size:.95rem;line-height:1.75;color:#e2e8f0}
+  .kb-body h4{font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1rem;color:#67e8f9;margin:18px 0 8px}
+  .kb-def{margin:0 0 10px;padding:10px 12px;border-radius:8px;border-left:4px solid #a78bfa;background:rgba(167,139,250,.16)}
+  .kb-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  @media(max-width:520px){.kb-pair{grid-template-columns:1fr}}
+  .kb-c{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;border:1px solid rgba(165,180,252,.35);background:rgba(255,255,255,.05)}
+  .kb-c>div{min-width:0}
+  .kb-c p{margin:0}
+  .kb-c b{color:#fff}
+  .kb-c.kb-anti{border-color:rgba(244,114,182,.5);background:rgba(244,114,182,.08)}
+  .kb-c.kb-ph{border-color:rgba(250,204,21,.55);background:rgba(250,204,21,.08);margin-bottom:8px}
+  .kb-s{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:1.05rem;color:#fff;
+    background:radial-gradient(circle at 35% 30%,#c4b5fd,#6d28d9);box-shadow:0 0 10px rgba(139,92,246,.6)}
+  .kb-s sup{font-size:.6em;line-height:0}
+  .kb-anti .kb-s{background:radial-gradient(circle at 35% 30%,#fbcfe8,#be185d);box-shadow:0 0 10px rgba(236,72,153,.6)}
+  .kb-ph .kb-s{background:radial-gradient(circle at 35% 30%,#fef9c3,#ca8a04);box-shadow:0 0 10px rgba(250,204,21,.6)}
+  .kb-pr .kb-s{background:radial-gradient(circle at 35% 30%,#fecdd3,#e11d48);box-shadow:0 0 10px rgba(244,63,94,.6)}
+  .kb-ne .kb-s{background:radial-gradient(circle at 35% 30%,#e2e8f0,#475569);box-shadow:0 0 10px rgba(148,163,184,.6)}
+  .kb-tag{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;font-size:.72rem;line-height:1.6;vertical-align:middle;background:rgba(167,139,250,.28);color:#ddd6fe}
+  .kb-anti .kb-tag{background:rgba(244,114,182,.28);color:#fbcfe8}
+  .kb-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+  .kb-chips span{padding:0 8px;border-radius:999px;border:1px solid rgba(165,180,252,.5);font-size:.8rem;color:#c7d2fe}
+  .kb-ov{text-decoration:overline}
+  .kb-fig{margin:10px 0;padding:10px;border-radius:12px;border:1px solid rgba(165,180,252,.25);background:rgba(2,6,23,.55);text-align:center}
+  .kb-fig svg{display:block;width:100%;max-width:440px;height:auto;margin:auto}
+  .kb-fig text{text-anchor:middle;fill:#fff;font-family:Sarabun,sans-serif}
+  .kb-fig .kb-q{font-size:18px;font-weight:700;paint-order:stroke;stroke:rgba(2,6,23,.45);stroke-width:2px}
+  .kb-fig .kb-ch{font-size:11px;font-weight:600;paint-order:stroke;stroke:rgba(2,6,23,.45);stroke-width:2px}
+  .kb-fig .kb-lb{font-size:16px;font-weight:600}
+  .kb-fig .kb-sm{font-size:13px;fill:#a5b4fc}
+  .kb-fig .kb-st{text-anchor:start;font-size:14px}
+  .kb-fig .kb-gm{font-size:20px;font-weight:700;fill:#fde047}
+  .kb-cap{margin:6px 0 0;font-size:.85rem;color:#a5b4fc}
+  .kb-dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle}
+  .kb-think{margin-top:8px;padding:8px 12px;border-radius:10px;border:1px dashed #facc15;background:rgba(250,204,21,.1);text-align:left;font-size:.9rem}
+  .kb-term{margin-bottom:8px;padding:10px 12px;border-radius:8px;border-left:4px solid #22d3ee;background:rgba(255,255,255,.05)}
+  .kb-term b{color:#67e8f9}
+  .kb-copy{margin:14px 0 0;font-size:.78rem;color:#94a3b8;text-align:center}
+</style>
+
+<div class="kb-link">
+  <a id="res" class="res" target="_blank">📄 เปิดไฟล์ใบความรู้ต้นฉบับ (PDF)</a>
+  <span class="muted">เปิดในแท็บใหม่ คำตอบที่ทำค้างไว้ไม่หาย</span>
+</div>
+
+<details class="kb" open>
+  <summary><small>แตะเพื่อย่อ/ขยาย</small>📖 เนื้อหาใบความรู้</summary>
+  <div class="kb-body">
+
+    <p class="kb-def"><b>อนุภาคมูลฐาน (Elementary particle)</b> หมายถึงอนุภาคเล็กที่สุดซึ่งไม่สามารถแบ่งย่อยได้อีก ได้แก่</p>
+
+    <div class="kb-pair">
+      <div class="kb-c">
+        <span class="kb-s">q</span>
+        <div>
+          <b>ควาร์ก</b><span class="kb-tag">อนุภาค</span>
+          <p>เป็นอนุภาคมูลฐานซึ่งเป็นส่วนประกอบพื้นฐานของสสาร แบ่งเป็น 6 ชนิด ได้แก่</p>
+          <div class="kb-chips"><span>อัพควาร์ก</span><span>ดาวน์ควาร์ก</span><span>ชาร์มควาร์ก</span><span>สเตรนจ์ควาร์ก</span><span>ท็อปควาร์ก</span><span>บ็อททอมควาร์ก</span></div>
+          <p>เมื่อควาร์ก 3 ตัวรวมตัวกันจะเกิดเป็นอนุภาคที่มีความเสถียร โดยอนุภาคที่เสถียรที่สุดสองอันดับแรกคือ โปรตอน และนิวตรอน</p>
+        </div>
+      </div>
+      <div class="kb-c kb-anti">
+        <span class="kb-s"><span class="kb-ov">q</span></span>
+        <div>
+          <b>แอนติควาร์ก</b><span class="kb-tag">ปฏิยานุภาค</span>
+          <p>เป็นปฏิยานุภาคของควาร์ก มีสมบัติทางไฟฟ้าตรงข้ามกับควาร์ก</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="kb-pair">
+      <div class="kb-c">
+        <span class="kb-s"><span>e<sup>−</sup></span></span>
+        <div>
+          <b>อิเล็กตรอน</b><span class="kb-tag">อนุภาค</span>
+          <p>เป็นอนุภาคมูลฐานที่มีประจุไฟฟ้าเป็นลบ เมื่ออยู่ในอะตอมจะจัดเรียงอยู่รอบนิวเคลียสในระดับพลังงานที่ต่างกัน</p>
+        </div>
+      </div>
+      <div class="kb-c kb-anti">
+        <span class="kb-s"><span>e<sup>+</sup></span></span>
+        <div>
+          <b>โพซิตรอน หรือแอนติอิเล็กตรอน</b><span class="kb-tag">ปฏิยานุภาค</span>
+          <p>เป็นปฏิยานุภาคของอิเล็กตรอนมีประจุ +1 เมื่อโพซิตรอนชนกับอิเล็กตรอนจะเกิดกระบวนการประลัยปลดปล่อยรังสีแกมมาหรืออนุภาคอื่น ๆ เช่น เมซอน โบซอน</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="kb-pair">
+      <div class="kb-c">
+        <span class="kb-s">ν</span>
+        <div>
+          <b>นิวทริโน</b><span class="kb-tag">อนุภาค</span>
+          <p>นิวทริโนมีมวลน้อยมากเมื่อเทียบกับอนุภาคอื่น ๆ และเป็นอนุภาคที่เป็นกลางทางไฟฟ้า จึงไม่เกิดปฏิกิริยากับแรงแม่เหล็กไฟฟ้า</p>
+        </div>
+      </div>
+      <div class="kb-c kb-anti">
+        <span class="kb-s"><span class="kb-ov">ν</span></span>
+        <div>
+          <b>แอนตินิวทริโน</b><span class="kb-tag">ปฏิยานุภาค</span>
+          <p>เป็นปฏิอนุภาคของนิวทริโน</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="kb-c kb-ph">
+      <span class="kb-s">γ</span>
+      <div>
+        <b>โฟตอน</b>
+        <p>เป็นอนุภาคมูลฐานที่มีสมบัติเป็นคลื่นแม่เหล็กไฟฟ้า</p>
+      </div>
+    </div>
+
+    <h4>✦ โปรตอนและนิวตรอน: เกิดจากควาร์กรวมตัวกัน</h4>
+    <div class="kb-pair">
+      <div class="kb-c kb-pr">
+        <span class="kb-s">p</span>
+        <div>
+          <b>โปรตอน</b>
+          <p>เป็นอนุภาคที่มีประจุไฟฟ้าเป็นบวกเกิดจากการรวมกันของอนุภาคอัพควาร์กสองอนุภาคและดาวน์ควาร์กหนึ่งอนุภาค</p>
+        </div>
+      </div>
+      <div class="kb-c kb-ne">
+        <span class="kb-s">n</span>
+        <div>
+          <b>นิวตรอน</b>
+          <p>เป็นอนุภาคที่มีประจุไฟฟ้าเป็นกลางเกิดจากการรวมกันของอนุภาคอัพควาร์กหนึ่งอนุภาคและดาวน์ควาร์กสองอนุภาค</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="kb-fig">
+      <svg viewBox="0 0 400 192" role="img" aria-label="ภาพจำลองนิวตรอนและโปรตอนที่เกิดจากควาร์ก 3 ตัวรวมกัน">
+        <defs>
+          <radialGradient id="kbU" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fda4af"/><stop offset=".45" stop-color="#e11d48"/><stop offset="1" stop-color="#9f1239"/></radialGradient>
+          <radialGradient id="kbD" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".45" stop-color="#0284c7"/><stop offset="1" stop-color="#075985"/></radialGradient>
+        </defs>
+        <g transform="translate(100 84)">
+          <circle r="70" fill="rgba(148,163,184,.12)" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5"/>
+          <g transform="translate(0 -26)"><circle r="24" fill="url(#kbU)"/><text class="kb-q" y="-1">u</text><text class="kb-ch" y="13">+2/3</text></g>
+          <g transform="translate(-26 18)"><circle r="24" fill="url(#kbD)"/><text class="kb-q" y="-1">d</text><text class="kb-ch" y="13">−1/3</text></g>
+          <g transform="translate(26 18)"><circle r="24" fill="url(#kbD)"/><text class="kb-q" y="-1">d</text><text class="kb-ch" y="13">−1/3</text></g>
+          <text class="kb-lb" y="96">(ก) นิวตรอน</text>
+        </g>
+        <g transform="translate(300 84)">
+          <circle r="70" fill="rgba(244,63,94,.1)" stroke="#fb7185" stroke-width="2" stroke-dasharray="6 5"/>
+          <g transform="translate(0 -26)"><circle r="24" fill="url(#kbU)"/><text class="kb-q" y="-1">u</text><text class="kb-ch" y="13">+2/3</text></g>
+          <g transform="translate(-26 18)"><circle r="24" fill="url(#kbU)"/><text class="kb-q" y="-1">u</text><text class="kb-ch" y="13">+2/3</text></g>
+          <g transform="translate(26 18)"><circle r="24" fill="url(#kbD)"/><text class="kb-q" y="-1">d</text><text class="kb-ch" y="13">−1/3</text></g>
+          <text class="kb-lb" y="96">(ข) โปรตอน</text>
+        </g>
+      </svg>
+      <p class="kb-cap">รูป 1 อนุภาคมูลฐานรวมตัวกันสองอนุภาคขึ้นไปเกิดเป็นอนุภาคใหม่ (ก) นิวตรอน (ข) โปรตอน</p>
+      <p class="kb-cap"><span class="kb-dot" style="background:#e11d48"></span> u = อัพควาร์ก (+2/3) &nbsp;&nbsp;<span class="kb-dot" style="background:#0284c7"></span> d = ดาวน์ควาร์ก (−1/3)</p>
+      <div class="kb-think">💡 <b>ทำไมโปรตอนเป็นบวก แต่นิวตรอนเป็นกลาง?</b> ลองบวกประจุของควาร์กดู<br>
+        โปรตอน (u u d): (+2/3) + (+2/3) + (−1/3) = <b>+1</b><br>
+        นิวตรอน (u d d): (+2/3) + (−1/3) + (−1/3) = <b>0</b>
+      </div>
+    </div>
+
+    <h4>✦ คำศัพท์สำคัญ</h4>
+    <div class="kb-term"><b>ปฏิยานุภาค หรือ ปฏิอนุภาค (antiparticle)</b> คือ อนุภาคคู่ของอนุภาคมูลฐานซึ่งมีมวลนิ่งเท่ากัน และมีสมบัติอื่นเหมือนกันแต่มีประจุชนิดตรงกันข้าม เช่น อิเล็กตรอนเป็นอนุภาคมูลฐานที่มีประจุลบ โพซิตรอนเป็นปฏิยานุภาคของอิเล็กตรอนมีประจุบวก</div>
+    <div class="kb-term"><b>กระบวนการประลัย (annihilation)</b> คือ อันตรกิริยาระหว่างอนุภาคมูลฐานกับคู่ปฏิยานุภาค ทำให้อนุภาคทั้งสองชนิดสลายตัวและเกิดโฟตอน (หรืออาจเกิดอนุภาคและปฏิยานุภาคอื่นขึ้นแทน)</div>
+
+    <div class="kb-fig">
+      <svg viewBox="0 0 400 140" role="img" aria-label="ภาพจำลองกระบวนการประลัยของอิเล็กตรอนกับโพซิตรอน">
+        <defs>
+          <radialGradient id="kbE" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ddd6fe"/><stop offset=".45" stop-color="#7c3aed"/><stop offset="1" stop-color="#4c1d95"/></radialGradient>
+          <radialGradient id="kbP" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fbcfe8"/><stop offset=".45" stop-color="#db2777"/><stop offset="1" stop-color="#831843"/></radialGradient>
+          <radialGradient id="kbG"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#fde047"/><stop offset="1" stop-color="#fde047" stop-opacity="0"/></radialGradient>
+          <marker id="kbA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a5b4fc"/></marker>
+        </defs>
+        <circle cx="40" cy="30" r="22" fill="url(#kbE)"/>
+        <text class="kb-q" x="40" y="36">e<tspan dy="-8" font-size="13">−</tspan></text>
+        <text class="kb-st" x="70" y="20">อิเล็กตรอน</text>
+        <circle cx="40" cy="110" r="22" fill="url(#kbP)"/>
+        <text class="kb-q" x="40" y="116">e<tspan dy="-8" font-size="13">+</tspan></text>
+        <text class="kb-st" x="70" y="134">โพซิตรอน</text>
+        <line x1="65" y1="38" x2="127" y2="59" stroke="#a5b4fc" stroke-width="3" marker-end="url(#kbA)"/>
+        <line x1="65" y1="102" x2="127" y2="81" stroke="#a5b4fc" stroke-width="3" marker-end="url(#kbA)"/>
+        <circle cx="160" cy="70" r="32" fill="url(#kbG)"/>
+        <g fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round">
+          <path transform="translate(188 60) rotate(-18)" d="M0 0q6.5 -8 13 0t13 0t13 0t13 0t13 0t13 0t13 0t13 0t13 0t13 0"/>
+          <path transform="translate(188 80) rotate(18)" d="M0 0q6.5 -8 13 0t13 0t13 0t13 0t13 0t13 0t13 0t13 0t13 0t13 0"/>
+        </g>
+        <text class="kb-gm" x="326" y="24">γ</text>
+        <text class="kb-gm" x="326" y="130">γ</text>
+        <text class="kb-lb" x="335" y="74">รังสีแกมมา</text>
+        <text class="kb-sm" x="335" y="94">(โฟตอน)</text>
+      </svg>
+      <p class="kb-cap">ภาพจำลอง: เมื่อโพซิตรอนชนกับอิเล็กตรอนจะเกิดกระบวนการประลัย ปลดปล่อยรังสีแกมมา</p>
+    </div>
+
+    <p class="kb-copy">ลิขสิทธิ์สถาบันส่งเสริมการสอนวิทยาศาสตร์และเทคโนโลยี (สสวท.) อนุญาตให้ใช้เพื่อการจัดการเรียนรู้เท่านั้น</p>
+  </div>
+</details>
+
+  <h2>ตารางบันทึกการเปลี่ยนแปลงสสารและอุณหภูมิ</h2>
+  <p>ติ๊ก ✓ สสารหรือพลังงานที่พบในแต่ละช่วงเวลาของวิวัฒนาการ</p>
+  <div id="tbl"></div>
+
+  <h2>คำถามท้ายกิจกรรม</h2>
+  <div id="qs"></div>
+
+</div>
+
+<script src="../assets/js/lms-sdk.js"></script>
+<script>
+/* ===== กิจกรรม 13.1 เชื่อมกับระบบ Astro LMS (lms-sdk.js) — เนื้อหาจาก Code.gs เดิม ===== */
+const CFG = {
+ "title": "กิจกรรม 1 กำเนิดและวิวัฒนาการของเอกภพ",
+ "resource": "https://drive.google.com/file/d/1ziJbPwdbOyynQhkNL-6U4czupzjlM2OV/view",
+ "diagram": "https://drive.google.com/thumbnail?id=16BFnsDk2YEA_v-wCW910IbRsNHzHF3FQ&sz=w2000",
+ "diagramFull": "https://drive.google.com/file/d/16BFnsDk2YEA_v-wCW910IbRsNHzHF3FQ/view",
+ "periods": [
+  {
+   "time": "10⁻⁴³ – 10⁻³² วินาที",
+   "temp": "10³² – 10²⁷ เคลวิน"
+  },
+  {
+   "time": "10⁻³² – 10⁻⁶ วินาที",
+   "temp": "10²⁷ – 10¹³ เคลวิน"
+  },
+  {
+   "time": "10⁻⁶ วินาที – 3 นาที",
+   "temp": "10¹³ – 10⁹ เคลวิน"
+  },
+  {
+   "time": "3 นาที – 300,000 ปี",
+   "temp": "10⁹ – 5,000 เคลวิน"
+  },
+  {
+   "time": "300,000 ปี – 1,000 ล้านปี",
+   "temp": "5,000 – 100 เคลวิน"
+  },
+  {
+   "time": "1,000 – 13,800 ล้านปี",
+   "temp": "100 – 2.73 เคลวิน"
+  }
+ ],
+ "items": [
+  "ควาร์ก",
+  "แอนติควาร์ก",
+  "อิเล็กตรอน",
+  "โพซิตรอน",
+  "นิวทริโน",
+  "แอนตินิวทริโน",
+  "โฟตอน",
+  "นิวตรอน",
+  "โปรตอนหรือนิวเคลียสของไฮโดรเจน",
+  "นิวเคลียสของฮีเลียม",
+  "อะตอมของไฮโดรเจน",
+  "อะตอมของฮีเลียม",
+  "กาแล็กซี"
+ ],
+ "questions": [
+  "หลังบิกแบง อุณหภูมิของเอกภพมีการเปลี่ยนแปลงอย่างไร",
+  "หลังบิกแบง ขนาดของเอกภพมีการเปลี่ยนแปลงอย่างไร",
+  "ช่วงเวลาใดที่เริ่มเกิดอนุภาคมูลฐาน",
+  "ระยะเวลาที่เกิดโปรตอนและนิวตรอนห่างจากช่วงเวลาที่เริ่มเกิดอนุภาคมูลฐานประมาณเท่าใด",
+  "ในช่วงที่เกิดโปรตอนและนิวตรอน เอกภพมีการเปลี่ยนแปลงอุณหภูมิจากช่วงที่เริ่มเกิดอนุภาคมูลฐานอย่างไร",
+  "โฟตอนเกิดขึ้นในช่วงเวลาใด",
+  "ปฏิยานุภาคเริ่มหายไปในช่วงเวลาใด",
+  "นิวเคลียสของไฮโดรเจนและนิวเคลียสของฮีเลียมเกิดขึ้นพร้อมกันหรือไม่ และเกิดเมื่อเอกภพมีอุณหภูมิประมาณเท่าใด",
+  "อะตอมของไฮโดรเจนและอะตอมของฮีเลียมเกิดขึ้นพร้อมกันหรือไม่ และเกิดขึ้นเมื่อเอกภพมีอุณหภูมิประมาณเท่าใด",
+  "ระยะเวลาที่เกิดนิวเคลียสของไฮโดรเจนและเกิดอะตอมของไฮโดรเจนห่างกันประมาณเท่าใด",
+  "ระยะเวลาที่เกิดนิวเคลียสของฮีเลียมและเกิดอะตอมของฮีเลียมห่างกันประมาณเท่าใด",
+  "อุณหภูมิในช่วงเวลาที่เกิดอะตอมของไฮโดรเจนและฮีเลียมแตกต่างจากอุณหภูมิในช่วงเวลาที่เกิดนิวเคลียสของไฮโดรเจนและฮีเลียมหรือไม่ อย่างไร และระยะเวลาห่างกันประมาณเท่าใด",
+  "หลังบิกแบงเอกภพมีการเปลี่ยนแปลงอย่างไรบ้าง"
+ ]
+};
+const $ = id => document.getElementById(id);
+$('title').textContent = CFG.title;
+$('res').href = CFG.resource;
+if (CFG.diagram) {
+  $('diagram').innerHTML = `<a href="${CFG.diagramFull}" target="_blank" rel="noopener"><img src="${CFG.diagram}" alt="แผนภาพวิวัฒนาการของเอกภพ"></a>
+    <p class="muted">แตะที่ภาพเพื่อขยาย</p>`;
+}
+// ตาราง: ติ๊กแล้วเก็บเป็น p1..p6 = [ชื่อสสารที่ติ๊ก] (ตรวจอัตโนมัติด้วยเฉลยใน AnswerKeys.gs)
+CFG.periods.forEach((p, pi) => {
+  const d = document.createElement('div');
+  d.className = 'card period';
+  d.dataset.label = 'ตารางช่วงที่ ' + (pi + 1);
+  d.innerHTML = `<h3>ช่วงที่ ${pi + 1}: ${p.time}</h3><div class="temp">อุณหภูมิ ${p.temp}</div>
+    <div class="items">${CFG.items.map(it =>
+      `<label class="chk"><input type="checkbox" data-q="p${pi + 1}" value="${it}">${it}</label>`).join('')}</div>`;
+  $('tbl').appendChild(d);
+});
+CFG.questions.forEach((q, i) => {
+  const d = document.createElement('div');
+  d.className = 'card';
+  d.dataset.label = 'คำถามข้อ ' + (i + 1);
+  d.innerHTML = `<p><b>${i + 1}.</b> ${q}</p><textarea data-q="q${i + 1}" placeholder="พิมพ์คำตอบ" maxlength="3000"></textarea>`;
+  $('qs').appendChild(d);
+});
+</script>
+</body>
+</html>
