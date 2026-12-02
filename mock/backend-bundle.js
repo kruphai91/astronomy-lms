@@ -464,7 +464,7 @@ function gradeOf_(percent) {
  * @param asgs     ใบงานทั้งหมด
  * @param subsMap  { รหัสใบงาน: submission }
  * @param attSet   { รหัสคาบ: true } ที่นักเรียนเช็คอินแล้ว
- * @param roomCodes รายการรหัสคาบของห้องที่เปิดไปแล้ว
+ * @param roomCodes รายการรหัสคาบของห้องที่เปิดไปแล้ว [{code, w(จำนวนคาบ)}]
  */
 function computeReport_(s, asgs, subsMap, attSet, roomCodes, now) {
   var items = asgs.filter(function (a) { return appliesTo_(a, s.room); }).map(function (a) {
@@ -482,8 +482,9 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now) {
     };
   });
 
-  var issued = roomCodes.length;
-  var attended = roomCodes.filter(function (c) { return attSet[c]; }).length;
+  // นับเป็น "จำนวนคาบ" (รหัสคาบคู่ = 2 คาบ)
+  var issued = 0, attended = 0;
+  roomCodes.forEach(function (c) { issued += c.w; if (attSet[c.code]) attended += c.w; });
   var attMax = issued ? CONFIG.ATTENDANCE_FULL_SCORE : 0;
   var attScore = issued ? round2_(CONFIG.ATTENDANCE_FULL_SCORE * attended / issued) : 0;
 
@@ -628,7 +629,7 @@ function admCodes_(p) {
       code: code, room: str_(r[C.CODE.ROOM]), period: str_(r[C.CODE.PERIOD]),
       open: iso_(toDate_(r[C.CODE.OPEN])), expire: iso_(exp),
       status: st, active: st === STATUS.CODE_OPEN && (!exp || now <= exp),
-      count: counts[code] || 0, roomSize: roomSize[str_(r[C.CODE.ROOM])] || 0
+      count: counts[code] || 0, roomSize: roomSize[str_(r[C.CODE.ROOM])] || 0, periods: periodWeight_(r[C.CODE.PERIOD])
     };
   }).filter(function (x) { return x.code && (!room || x.room === room); });
   return list.reverse().slice(0, Number(p.limit) || 40);
@@ -977,9 +978,23 @@ function issuedCodesByRoom_(now) {
     var open = toDate_(r[C.CODE.OPEN]);
     if (open && open > now) return;
     var room = str_(r[C.CODE.ROOM]);
-    (by[room] = by[room] || []).push(str_(r[C.CODE.CODE]).toUpperCase());
+    (by[room] = by[room] || []).push({ code: str_(r[C.CODE.CODE]).toUpperCase(), w: periodWeight_(r[C.CODE.PERIOD]) });
   });
   return by;
+}
+
+/**
+ * จำนวนคาบของรหัส 1 รหัส อ่านจากข้อความ "วันที่/คาบ"
+ * "2 ธ.ค. 69 · คาบ 3, 4" = 2 คาบ · "คาบ 5-6" = 2 คาบ · ไม่ระบุเลขคาบ = 1 คาบ
+ */
+function periodWeight_(text) {
+  var m = str_(text).match(/คาบ(?:ที่)?\s*([0-9][0-9\s,\-–]*)/);
+  if (!m) return 1;
+  var nums = (m[1].match(/\d+/g) || []).map(Number);
+  if (!nums.length) return 1;
+  var w = nums.length;
+  if (nums.length === 2 && /[\-–]/.test(m[1])) w = Math.abs(nums[1] - nums[0]) + 1;
+  return Math.max(1, Math.min(10, w));
 }
 
 /* ------------------------------ ตัวช่วยทั่วไป ------------------------------ */

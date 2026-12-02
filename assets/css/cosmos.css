@@ -43,18 +43,22 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ---------- พื้นหลังละอองดาว + เนบิวลาจาง ๆ ---------- */
+/* ---------- พื้นหลัง: ไล่สีเนบิวลา (ดาวและกลุ่มดาววาดโดย sky.js) ---------- */
 .cosmos-bg {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
   background:
     radial-gradient(ellipse 60% 45% at 85% 5%, rgba(129, 140, 248, 0.16), transparent 70%),
     radial-gradient(ellipse 55% 40% at 0% 100%, rgba(56, 189, 248, 0.12), transparent 70%),
     linear-gradient(180deg, var(--bg0) 0%, var(--bg1) 100%);
 }
+/* ท้องฟ้ากลุ่มดาวจริง (canvas จาก sky.js) */
+#astro-sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+/* ละอองดาวแบบ CSS เดิม — ใช้เป็นสำรองเมื่อไม่ได้โหลด sky.js */
 .cosmos-bg::before, .cosmos-bg::after {
   content: ''; position: absolute; inset: 0;
   background-repeat: repeat;
 }
+body:has(#astro-sky) .cosmos-bg::before, body:has(#astro-sky) .cosmos-bg::after { display: none; }
 .cosmos-bg::before {
   background-image:
     radial-gradient(1px 1px at 20px 30px, rgba(255,255,255,.55), transparent),
@@ -88,6 +92,19 @@ a { color: var(--nebula); text-decoration: none; }
 .mono { font-family: 'Chakra Petch', ui-monospace, monospace; letter-spacing: .06em; }
 .icon { width: 1.2em; height: 1.2em; flex: none; vertical-align: -0.2em; }
 .icon-lg { width: 28px; height: 28px; }
+/* ไอคอนแบบทึบหลายสี (icons.js) */
+.icon-solid { stroke: none; }
+.brand-logo-solid { background: none !important; box-shadow: none !important; }
+.brand-logo-solid .icon { width: 36px; height: 36px; filter: drop-shadow(0 0 10px rgba(56,189,248,.35)); }
+.tile-icon .icon-solid { width: 30px; height: 30px; }
+.task-icon .icon-solid { width: 34px; height: 34px; }
+.card-title .icon-solid { width: 30px; height: 30px; }
+.empty .icon-solid { width: 64px; height: 64px; opacity: 1; }
+.success-orb .icon-solid { width: 60px; height: 60px; }
+.nav-desktop a .icon-solid { width: 22px; height: 22px; }
+.tabbar a .icon-solid { opacity: .5; filter: grayscale(.5); }
+.tabbar a.active .icon-solid { opacity: 1; filter: drop-shadow(0 0 6px rgba(56,189,248,.6)); }
+.btn .icon-solid { width: 1.35em; height: 1.35em; }
 
 /* ---------- Header ---------- */
 .app-header {
@@ -233,11 +250,12 @@ a { color: var(--nebula); text-decoration: none; }
   transition: width .9s cubic-bezier(.2,.8,.2,1);
 }
 .mission-rocket {
-  position: absolute; top: 50%; transform: translate(-50%, -50%) rotate(45deg);
-  width: 30px; height: 30px; color: var(--gold); filter: drop-shadow(0 0 8px rgba(251,191,36,.7));
+  position: absolute; top: 50%; transform: translate(-50%, -50%) rotate(90deg);
+  width: 34px; height: 34px; color: var(--gold); filter: drop-shadow(0 0 8px rgba(251,191,36,.7));
   transition: left .9s cubic-bezier(.2,.8,.2,1);
 }
-.mission-goal { position: absolute; right: -6px; top: 50%; transform: translate(50%, -50%); width: 26px; height: 26px; color: var(--galaxy); }
+.mission-goal { position: absolute; right: -6px; top: 50%; transform: translate(50%, -50%); width: 30px; height: 30px; color: var(--galaxy); }
+.mission-rocket .icon, .mission-goal .icon { width: 100%; height: 100%; }
 .mission-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .82rem; color: var(--muted); }
 .mission-legend b { color: var(--text); }
 
@@ -386,6 +404,18 @@ a { color: var(--nebula); text-decoration: none; }
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid rgba(148,163,184,.3); border-top-color: var(--nebula); animation: spin .8s linear infinite; }
 .mock-banner { position: fixed; top: var(--header-h); right: 12px; z-index: 50; padding: 2px 12px; border-radius: 0 0 10px 10px; background: var(--gold); color: #1f1300; font-size: .72rem; font-weight: 600; }
 
+/* ---------- ทรงกลมฟ้าหมุน (การ์ดต้อนรับ) ---------- */
+.hero-card { display: flex; align-items: center; gap: 12px; min-height: 230px; }
+.hero-text { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.hero-card .armillary { flex: none; width: 250px; height: 250px; margin: -30px -10px -30px 0; }
+.bind-orb .armillary { width: 130px; height: 130px; margin: -10px auto 0; display: block; }
+.arm-spin { animation: arm-rot 60s linear infinite; transform-origin: 150px 150px; }
+.arm-spin-rev { animation: arm-rot 90s linear infinite reverse; transform-origin: 150px 150px; }
+.arm-pulse { animation: arm-pulse 4s ease-in-out infinite; transform-origin: 150px 150px; }
+@keyframes arm-rot { to { transform: rotate(360deg); } }
+@keyframes arm-pulse { 50% { transform: scale(1.6); opacity: .08; } }
+@media (prefers-reduced-motion: reduce) { .arm-spin, .arm-spin-rev, .arm-pulse { animation: none; } }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -418,4 +448,6 @@ a { color: var(--nebula); text-decoration: none; }
   .task > .task-action { grid-column: 1 / -1; }
   .task > .task-action .btn { width: 100%; }
   h1 { font-size: 1.35rem; }
+  .hero-card { min-height: 0; }
+  .hero-card .armillary { position: absolute; right: -60px; top: -40px; width: 210px; height: 210px; margin: 0; opacity: .5; }
 }

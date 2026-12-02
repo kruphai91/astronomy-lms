@@ -100,7 +100,7 @@
   function renderBind() {
     main.innerHTML =
       '<div class="view"><div class="card card-glow" style="max-width:480px;margin:24px auto">' +
-      '<div style="text-align:center"><div class="tile-icon ti-blue" style="margin:0 auto 12px;width:64px;height:64px">' + icon('telescope', 'icon-lg') + '</div>' +
+      '<div style="text-align:center"><div class="bind-orb">' + UI.armillary() + '</div>' +
       '<p class="eyebrow">ลงทะเบียนนักบินอวกาศ</p><h1>ยืนยันตัวตนนักเรียน</h1>' +
       '<p class="muted">กรอกเลขประจำตัวนักเรียนเพียงครั้งเดียว ระบบจะจดจำบัญชี LINE ของคุณ</p></div>' +
       '<form id="bindForm"><label class="field"><span>เลขประจำตัวนักเรียน</span>' +
@@ -161,9 +161,11 @@
     var hour = +new Date().toLocaleString('en-US', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false });
     var greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'ราตรีสวัสดิ์ใต้แสงดาว';
     main.innerHTML = '<div class="view stack">' +
-      '<div class="card card-glow"><p class="eyebrow">' + esc(CFG.COURSE) + ' · ' + esc(CFG.TERM) + '</p>' +
+      '<div class="card card-glow hero-card"><div class="hero-text"><p class="eyebrow">' + esc(CFG.COURSE) + ' · ' + esc(CFG.TERM) + '</p>' +
       '<h1>' + greet + ', ' + esc(s.name.split(' ')[0]) + '</h1>' +
-      '<p class="muted" style="margin:0">ชั้น ' + esc(s.room) + ' · เลขที่ ' + esc(s.no) + ' · เลขประจำตัว ' + esc(s.id) + '</p></div>' +
+      '<p class="muted" style="margin:0">ชั้น ' + esc(s.room) + ' · เลขที่ ' + esc(s.no) + ' · เลขประจำตัว ' + esc(s.id) + '</p>' +
+      (upcoming[0] ? '<a class="btn btn-primary" style="margin-top:16px" href="#/ws/' + encodeURIComponent(upcoming[0].id) + '">' + icon('rocket') + ' ภารกิจถัดไป: ' + esc(upcoming[0].title) + '</a>' : '') +
+      '</div>' + UI.armillary() + '</div>' +
       '<div class="card">' + missionHTML(rep) + '</div>' +
       '<div class="grid grid-4">' +
       tile('#/checkin', 'checkin', 'ti-blue', 'เช็คอินเข้าเรียน', 'มาแล้ว ' + rep.attendance.attended + '/' + rep.attendance.issued + ' คาบ') +

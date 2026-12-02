@@ -36,7 +36,19 @@
     logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>'
   };
 
+  // ไอคอนแบบทึบหลายสี (จาก icons.js) — ชื่อเดิมในระบบ → ชื่อไอคอนใหม่
+  // ไอคอนปุ่มเล็ก ๆ (เมนู, ลูกศร, ปิด, รีเฟรช ฯลฯ) ยังใช้แบบเส้นเพื่อให้ดูสะอาด
+  var SOLID = {
+    home: 'home', checkin: 'checkin', book: 'book', list: 'tracker', trophy: 'trophy', telescope: 'telescope',
+    planet: 'planet', rocket: 'rocket', comet: 'rocket', clock: 'clock', check: 'done', alert: 'alert',
+    constellation: 'constellation', moon: 'moon', save: 'cloud', lock: 'lock', send: 'send',
+    user: 'student', users: 'student', star: 'star', sparkle: 'star'
+  };
+
   function icon(name, cls) {
+    if (SOLID[name] && document.getElementById('astro-icon-sprite')) {
+      return '<svg class="icon icon-solid ' + (cls || '') + '" aria-hidden="true"><use href="#i-' + SOLID[name] + '"/></svg>';
+    }
     return '<svg class="icon ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.star) + '</svg>';
   }
 
@@ -113,12 +125,42 @@
     });
   }
 
+  /** ทรงกลมฟ้า (Armillary sphere) แบบหมุน — ใช้ในการ์ดต้อนรับหน้าหลัก */
+  function armillary(cls) {
+    return '<svg class="armillary ' + (cls || '') + '" viewBox="0 0 300 300" aria-hidden="true">' +
+      '<defs><radialGradient id="armCore" cx=".5" cy=".5" r=".5">' +
+      '<stop offset="0" stop-color="#FDE68A" stop-opacity=".6"/><stop offset=".35" stop-color="#818CF8" stop-opacity=".2"/>' +
+      '<stop offset="1" stop-color="#38BDF8" stop-opacity="0"/></radialGradient></defs>' +
+      '<circle cx="150" cy="150" r="125" fill="url(#armCore)"/>' +
+      // วงนอกประ หมุนทวน
+      '<g class="arm-spin-rev"><circle cx="150" cy="150" r="140" fill="none" stroke="#38BDF8" stroke-opacity=".3" stroke-dasharray="2 7"/>' +
+      '<circle cx="150" cy="10" r="3" fill="#A5B4FC"/></g>' +
+      '<circle cx="150" cy="150" r="122" fill="none" stroke="#818CF8" stroke-opacity=".5"/>' +
+      // วงแหวนหมุน: สุริยวิถีเอียง 23.5° + เส้นเมริเดียน + ดาวเคราะห์โคจร
+      '<g class="arm-spin">' +
+      '<ellipse cx="150" cy="150" rx="122" ry="40" fill="none" stroke="#38BDF8" stroke-opacity=".6" transform="rotate(-23.5 150 150)"/>' +
+      '<ellipse cx="150" cy="150" rx="40" ry="122" fill="none" stroke="#818CF8" stroke-opacity=".45"/>' +
+      '<ellipse cx="150" cy="150" rx="86" ry="122" fill="none" stroke="#818CF8" stroke-opacity=".28"/>' +
+      '<circle cx="262" cy="104" r="11" fill="#38BDF8" opacity=".22"/><circle cx="262" cy="104" r="5" fill="#7DD3FC"/>' +
+      '<circle cx="45" cy="196" r="3.5" fill="#F472B6"/></g>' +
+      // เส้นศูนย์สูตรฟ้า
+      '<ellipse cx="150" cy="150" rx="122" ry="22" fill="none" stroke="#FBBF24" stroke-opacity=".35" stroke-dasharray="3 5"/>' +
+      // กลุ่มดาวเล็ก ๆ บนทรงกลม
+      '<path d="M62 60 104 88 148 64 196 92 234 52" fill="none" stroke="#A5B4FC" stroke-opacity=".55"/>' +
+      '<g fill="#E0F2FE"><circle cx="62" cy="60" r="2.6"/><circle cx="104" cy="88" r="2"/><circle cx="148" cy="64" r="2.4"/>' +
+      '<circle cx="196" cy="92" r="1.8"/><circle cx="234" cy="52" r="3"/></g>' +
+      // ดวงอาทิตย์ตรงกลาง (เต้นช้า ๆ)
+      '<circle class="arm-pulse" cx="150" cy="150" r="14" fill="#FBBF24" opacity=".25"/>' +
+      '<circle cx="150" cy="150" r="6.5" fill="#FEF3C7"/></svg>';
+  }
+
   function loadingHTML(text) {
     return '<div class="splash"><div><div class="orbit"><i></i></div><p class="muted">' + esc(text || 'กำลังเชื่อมต่อสถานีอวกาศ...') + '</p></div></div>';
   }
 
   window.UI = {
     icon: icon, esc: esc, fmtDate: fmtDate, fmtTime: fmtTime, relDue: relDue,
-    stateChip: stateChip, STATE_TEXT: STATE_TEXT, toast: toast, modal: modal, confirm: confirmBox, loadingHTML: loadingHTML
+    stateChip: stateChip, STATE_TEXT: STATE_TEXT, toast: toast, modal: modal, confirm: confirmBox, loadingHTML: loadingHTML,
+    armillary: armillary
   };
 })();
