@@ -12,7 +12,9 @@
 
   var state = {
     student: null,
-    report: null,
+    report: null,      // รายงานของภาคเรียนที่เลือกอยู่
+    terms: [],         // [{id, name, sub, lessons, open, report}]
+    termId: '',
     trackerFilter: 'all',
     ws: null,          // ใบงานที่เปิดอยู่ { id, data, frameReady, locked, dirty, lastAnswers }
     syncTimer: null,   // ตัวจับเวลาบันทึกร่างออนไลน์
@@ -53,7 +55,44 @@
   async function refresh() {
     var d = await API.call('dashboard');
     state.student = d.student;
-    state.report = d.report;
+    state.terms = d.terms || [{ id: '', name: CFG.COURSE, sub: CFG.TERM, lessons: [], open: true, report: d.report }];
+    var keep = state.termId || sessionStorage.getItem('astrolms-term');
+    if (!openTerm(keep)) keep = d.termId || (state.terms.filter(function (t) { return t.open; })[0] || {}).id;
+    setTerm(keep);
+  }
+
+  /* ============================ ภาคเรียน ============================ */
+
+  function openTerm(id) {
+    return state.terms.filter(function (t) { return t.open && t.id === id && t.report; })[0] || null;
+  }
+  function curTerm() { return openTerm(state.termId); }
+  function setTerm(id) {
+    var t = openTerm(id);
+    state.termId = t ? t.id : '';
+    state.report = t ? t.report : null;
+    try { sessionStorage.setItem('astrolms-term', state.termId); } catch (x) { /* ignore */ }
+  }
+  /** แถบเลือกภาคเรียน (แสดงเมื่อมีมากกว่า 1 เทอม · เทอมที่ปิดเป็นรูปกุญแจ) */
+  function termBarHTML() {
+    if (state.terms.length < 2) return '';
+    return '<div class="term-bar" role="tablist" aria-label="เลือกรายวิชา/ภาคเรียน">' + state.terms.map(function (t) {
+      var on = t.id === state.termId;
+      return t.open ?
+        '<button type="button" role="tab" class="term-pill' + (on ? ' active' : '') + '" aria-selected="' + on + '" data-term="' + esc(t.id) + '">' +
+          '<b>' + esc(t.name) + '</b><small>' + esc(t.sub) + '</small></button>' :
+        '<span class="term-pill locked" title="ครูยังไม่เปิดภาคเรียนนี้">' + icon('lock') + '<b>' + esc(t.name) + '</b><small>ยังไม่เปิด</small></span>';
+    }).join('') + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-term]');
+    if (!b || b.dataset.term === state.termId) return;
+    setTerm(b.dataset.term);
+    if (/^#\/ws\/./.test(location.hash)) location.hash = '#/ws'; else route();
+  });
+  function noTermHTML() {
+    return '<div class="view stack">' + termBarHTML() + '<div class="card empty">' + icon('lock') +
+      '<h2>ยังไม่เปิดภาคเรียน</h2><p>ครูยังไม่เปิดรายวิชาให้เข้าเรียน รอประกาศจากครูได้เลย</p></div></div>';
   }
 
   function route() {
@@ -64,6 +103,15 @@
     if (state.ws && state.ws.dirty) syncDraft(state.ws, false); // ออกจากหน้าใบงาน → เก็บร่างขึ้นออนไลน์ก่อน
     clearInterval(state.syncTimer);
     if (page !== 'ws') state.ws = null;
+    if (!state.report) return noTermHTMLRender();
+    // ลิงก์ตรงไปใบงานของอีกเทอม → สลับเทอมให้อัตโนมัติ
+    if (page === 'ws' && parts[1]) {
+      var wid = decodeURIComponent(parts[1]);
+      if (!state.report.items.some(function (i) { return i.id === wid; })) {
+        var other = state.terms.filter(function (t) { return t.open && t.report && t.report.items.some(function (i) { return i.id === wid; }); })[0];
+        if (other) setTerm(other.id);
+      }
+    }
     switch (page) {
       case 'checkin': return renderCheckin();
       case 'ws': return renderWorksheets(decodeURIComponent(parts[1] || ''));
@@ -72,6 +120,8 @@
       default: return renderHome();
     }
   }
+
+  function noTermHTMLRender() { main.innerHTML = noTermHTML(); }
 
   function renderChrome() {
     var s = state.student;
@@ -161,7 +211,8 @@
     var hour = +new Date().toLocaleString('en-US', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false });
     var greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'ราตรีสวัสดิ์ใต้แสงดาว';
     main.innerHTML = '<div class="view stack">' +
-      '<div class="card card-glow hero-card"><div class="hero-text"><p class="eyebrow">' + esc(CFG.COURSE) + ' · ' + esc(CFG.TERM) + '</p>' +
+      termBarHTML() +
+      '<div class="card card-glow hero-card"><div class="hero-text"><p class="eyebrow">' + termLabel() + '</p>' +
       '<h1>' + greet + ', ' + esc(s.name) + '</h1>' +
       '<p class="muted" style="margin:0">ชั้น ' + esc(s.room) + ' · เลขที่ ' + esc(s.no) + ' · เลขประจำตัว ' + esc(s.id) + '</p>' +
       (upcoming[0] ? '<a class="btn btn-primary" style="margin-top:16px" href="#/ws/' + encodeURIComponent(upcoming[0].id) + '">' + icon('rocket') + ' ภารกิจถัดไป: ' + esc(upcoming[0].title) + '</a>' : '') +
@@ -176,6 +227,11 @@
       (upcoming.length ? '<div class="task-list">' + upcoming.map(taskHTML).join('') + '</div>' :
         '<div class="empty" style="padding:20px">' + icon('star') + '<p>เยี่ยมมาก! ส่งครบทุกภารกิจแล้ว</p></div>') + '</div>' +
       '</div>';
+  }
+
+  function termLabel() {
+    var t = curTerm();
+    return t && t.id ? esc(t.name) + (t.sub ? ' · ' + esc(t.sub) : '') : esc(CFG.COURSE) + ' · ' + esc(CFG.TERM);
   }
 
   function tile(href, ic, cls, title, sub) {
@@ -251,6 +307,10 @@
 
   function lessonsOf(items) {
     var order = [], by = {};
+    // เรียงบทตามลำดับในแท็บ 8_Terms ก่อน แล้วจึงบทอื่น ๆ ตามลำดับใบงาน
+    var t = curTerm(), plan = (t && t.lessons) || [];
+    var rank = function (l) { var i = plan.indexOf(l); return i < 0 ? plan.length : i; };
+    items = items.slice().sort(function (a, b) { return rank(a.lesson) - rank(b.lesson); });
     items.forEach(function (it) {
       if (!by[it.lesson]) { by[it.lesson] = []; order.push(it.lesson); }
       by[it.lesson].push(it);
@@ -262,6 +322,7 @@
     var groups = lessonsOf(state.report.items);
     return '<div class="ws-sidebar-head"><b class="row" style="font-family:var(--font-head)">' + icon('constellation') + ' แผนที่ภารกิจ</b>' +
       '<button class="btn btn-sm btn-ghost ws-toggle" data-close-sidebar aria-label="ปิด">' + icon('x') + '</button></div>' +
+      (state.terms.length > 1 ? termBarHTML() : '') +
       groups.map(function (g) {
         var hasCurrent = g.items.some(function (i) { return i.id === currentId; });
         var open = state.openLessons[g.lesson] !== undefined ? state.openLessons[g.lesson] : (hasCurrent || groups.length <= 3);
@@ -279,7 +340,7 @@
   function renderWorksheets(id) {
     var items = state.report.items;
     if (!items.length) {
-      main.innerHTML = '<div class="view"><div class="card empty">' + icon('moon') + '<h2>ยังไม่มีใบงาน</h2><p>ครูยังไม่ได้มอบหมายใบงานให้ห้องของคุณ</p></div></div>';
+      main.innerHTML = '<div class="view stack">' + termBarHTML() + '<div class="card empty">' + icon('moon') + '<h2>ยังไม่มีใบงาน</h2><p>ครูยังไม่ได้มอบหมายใบงานในรายวิชานี้</p></div></div>';
       return;
     }
     var current = items.filter(function (i) { return i.id === id; })[0];
@@ -525,8 +586,8 @@
       return it.state === f;
     };
     var groups = lessonsOf(rep.items.filter(match));
-    main.innerHTML = '<div class="view stack">' +
-      '<div class="row-between"><div><p class="eyebrow">Mission Control</p><h1 style="margin:0">ติดตามงาน ' + esc(state.student.room) + '</h1></div>' +
+    main.innerHTML = '<div class="view stack">' + termBarHTML() +
+      '<div class="row-between"><div><p class="eyebrow">Mission Control · ' + termLabel() + '</p><h1 style="margin:0">ติดตามงาน ' + esc(state.student.room) + '</h1></div>' +
       '<button class="btn btn-sm" id="btnRefresh">' + icon('refresh') + ' อัปเดต</button></div>' +
       '<div class="card">' + missionHTML(rep) + '</div>' +
       '<div class="filters">' + filters.map(function (x) {
@@ -548,14 +609,15 @@
   async function renderGrades() {
     main.innerHTML = UI.loadingHTML('กำลังคำนวณวงโคจรคะแนน...');
     try { await refresh(); } catch (e) { UI.toast(e.message, 'err'); }
+    if (!state.report) return noTermHTMLRender();
     var rep = state.report, isR = rep.grade === 'ร';
     var rows = rep.items.map(function (it) {
       return '<tr><td>' + esc(it.title) + (it.required ? ' <span class="badge-req">บังคับ</span>' : '') + '<br>' +
         UI.stateChip(it.state) + (it.pendingReview ? ' <span class="chip review">รอครูตรวจ</span>' : '') + '</td>' +
         '<td class="num">' + (it.score === null ? '-' : it.score) + '</td><td class="num">' + it.full + '</td></tr>';
     }).join('');
-    main.innerHTML = '<div class="view stack">' +
-      '<div><p class="eyebrow">Report Card · ' + esc(CFG.TERM) + '</p><h1>ผลการเรียน</h1></div>' +
+    main.innerHTML = '<div class="view stack">' + termBarHTML() +
+      '<div><p class="eyebrow">Report Card · ' + termLabel() + '</p><h1>ผลการเรียน</h1></div>' +
       (isR ? '<div class="alert">' + icon('alert') + '<div><b>ผลการเรียน "ร" — ยังส่งงานบังคับไม่ครบ</b><br>ส่งงานต่อไปนี้เพื่อปลดล็อกเกรด (ส่งช้าได้):<br>' +
         rep.missingRequired.map(function (m) { return '<a href="#/ws/' + encodeURIComponent(m.id) + '">→ ' + esc(m.title) + '</a>'; }).join('<br>') +
         '<br><span class="small">ถ้าส่งครบ เกรดตามคะแนนปัจจุบันคือ ' + esc(rep.rawGrade) + '</span></div></div>' : '') +

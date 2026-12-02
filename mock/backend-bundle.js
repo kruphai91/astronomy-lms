@@ -32,30 +32,33 @@ var SHEET = {
   ASG: '4_Assignments',
   SUB: '5_Submissions',
   MASTER: '6_Master_Scores',
-  DRAFT: '7_Drafts'
+  DRAFT: '7_Drafts',
+  TERMS: '8_Terms'
 };
 
 var HEADERS = {
   '1_Students': ['เลขที่', 'เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'LINE_User_ID'],
-  '2_CheckIn_Codes': ['รหัส_5_หลัก', 'ชั้น/ห้อง', 'วันที่/คาบ', 'เวลาเปิด', 'เวลาหมดอายุ', 'สถานะ'],
+  '2_CheckIn_Codes': ['รหัส_5_หลัก', 'ชั้น/ห้อง', 'วันที่/คาบ', 'เวลาเปิด', 'เวลาหมดอายุ', 'สถานะ', 'รหัสเทอม'],
   '3_Attendance': ['Timestamp', 'เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'รหัสคาบ', 'สถานะ'],
   '4_Assignments': ['รหัสใบงาน', 'บทเรียน', 'ชื่อใบงาน', 'ชื่อไฟล์_HTML', 'คะแนนเต็ม',
-    'บังคับส่ง_ติด_ร (TRUE/FALSE)', 'กำหนดส่งแยกห้อง (JSON)'],
+    'บังคับส่ง_ติด_ร (TRUE/FALSE)', 'กำหนดส่งแยกห้อง (JSON)', 'รหัสเทอม'],
   '5_Submissions': ['Timestamp', 'รหัสใบงาน', 'เลขประจำตัว', 'ชั้น/ห้อง', 'JSON_คำตอบ',
     'คะแนนอัตโนมัติ', 'คะแนนครูตรวจ', 'สถานะส่ง (ตรงเวลา/ส่งช้า)', 'หมายเหตุ'],
   '6_Master_Scores': ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'คะแนนเช็คชื่อ',
     '(ใบงาน 1..N สร้างอัตโนมัติ)', 'คะแนนรวม', 'จำนวนงานค้างบังคับ', 'เกรดสุทธิ'],
-  '7_Drafts': ['บันทึกล่าสุด', 'รหัสใบงาน', 'เลขประจำตัว', 'ชั้น/ห้อง', 'JSON_คำตอบ', 'จำนวนข้อที่ตอบ']
+  '7_Drafts': ['บันทึกล่าสุด', 'รหัสใบงาน', 'เลขประจำตัว', 'ชั้น/ห้อง', 'JSON_คำตอบ', 'จำนวนข้อที่ตอบ'],
+  '8_Terms': ['รหัสเทอม', 'ชื่อรายวิชา', 'ชั้น/ภาคเรียน', 'บทเรียน (คั่นด้วย |)', 'เปิดให้นักเรียนเห็น (TRUE/FALSE)']
 };
 
 // คอลัมน์ (เริ่มนับ 0) ของแต่ละแท็บ
 var C = {
   STU: { NO: 0, ID: 1, NAME: 2, ROOM: 3, LINE: 4 },
-  CODE: { CODE: 0, ROOM: 1, PERIOD: 2, OPEN: 3, EXPIRE: 4, STATUS: 5 },
+  CODE: { CODE: 0, ROOM: 1, PERIOD: 2, OPEN: 3, EXPIRE: 4, STATUS: 5, TERM: 6 },
   ATT: { TS: 0, ID: 1, NAME: 2, ROOM: 3, CODE: 4, STATUS: 5 },
-  ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6 },
+  ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6, TERM: 7 },
   SUB: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, AUTO: 5, TEACHER: 6, STATUS: 7, NOTE: 8 },
-  DRAFT: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, COUNT: 5 }
+  DRAFT: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, COUNT: 5 },
+  TERM: { ID: 0, NAME: 1, SUB: 2, LESSONS: 3, OPEN: 4 }
 };
 
 var CONFIG = {
@@ -143,6 +146,8 @@ var ADMIN_ACTIONS = {
   students: admStudents_,
   resetLine: admResetLine_,
   classReport: admClassReport_,
+  saveTerm: admSaveTerm_,
+  promote: admPromote_,
   rebuild: function () { return rebuildMasterScores(); }
 };
 
@@ -255,13 +260,20 @@ function apiCheckIn_(lineId, p) {
 /** ข้อมูลหน้าแรก/ติดตามงาน/ผลการเรียน (เรียกครั้งเดียวได้ครบ) */
 function apiDashboard_(lineId) {
   var s = requireStudent_(lineId);
-  return { student: publicStudent_(s), report: reportForStudent_(s), serverTime: iso_(new Date()) };
+  var terms = termReportsForStudent_(s);
+  var act = activeTermId_(terms);
+  var cur = terms.filter(function (t) { return t.id === act; })[0];
+  return {
+    student: publicStudent_(s), terms: terms, termId: act,
+    report: cur ? cur.report : null, serverTime: iso_(new Date())
+  };
 }
 
 function apiWorksheet_(lineId, p) {
   var s = requireStudent_(lineId);
   var a = findAssignment_(p.assignmentId);
   if (!appliesTo_(a, s.room)) throw err_('NOT_ASSIGNED', 'ใบงานนี้ไม่ได้มอบหมายให้ห้อง ' + s.room);
+  requireOpenTerm_(a);
   var sub = findSubmission_(a.id, s.id);
   var out = {
     assignment: publicAssignment_(a, s.room),
@@ -288,6 +300,7 @@ function apiSubmit_(lineId, p) {
   var s = requireStudent_(lineId);
   var a = findAssignment_(p.assignmentId);
   if (!appliesTo_(a, s.room)) throw err_('NOT_ASSIGNED', 'ใบงานนี้ไม่ได้มอบหมายให้ห้องของคุณ');
+  requireOpenTerm_(a);
   var answers = p.answers;
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw err_('BAD_INPUT', 'ไม่พบคำตอบที่จะส่ง');
   var json = JSON.stringify(answers);
@@ -323,6 +336,7 @@ function apiSaveDraft_(lineId, p) {
   var s = requireStudent_(lineId);
   var a = findAssignment_(p.assignmentId);
   if (!appliesTo_(a, s.room)) throw err_('NOT_ASSIGNED', 'ใบงานนี้ไม่ได้มอบหมายให้ห้องของคุณ');
+  requireOpenTerm_(a);
   var answers = p.answers;
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw err_('BAD_INPUT', 'ไม่พบคำตอบ');
   var json = JSON.stringify(answers);
@@ -524,12 +538,28 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now) {
   };
 }
 
-function reportForStudent_(s) {
+/** รายงานของนักเรียน 1 คน แยกตามภาคเรียน (เทอมที่ปิดอยู่ ส่งเฉพาะชื่อ ไม่ส่งคะแนน) */
+function termReportsForStudent_(s) {
   var subsMap = {};
   subsOfStudent_(s.id).forEach(function (x) { subsMap[x.asgId] = x; });
   var now = new Date();
-  var roomCodes = issuedCodesByRoom_(now)[s.room] || [];
-  return computeReport_(s, assignments_(), subsMap, attendedCodes_(s.id), roomCodes, now);
+  var codes = issuedCodes_(now), asgs = assignments_(), att = attendedCodes_(s.id);
+  return terms_().map(function (t) {
+    var o = { id: t.id, name: t.name, sub: t.sub, lessons: t.lessons, open: t.open };
+    if (t.open) o.report = termReport_(s, t.id, asgs, subsMap, att, codes, now);
+    return o;
+  });
+}
+
+/** รายงานของนักเรียน 1 คน ในภาคเรียนเดียว */
+function termReport_(s, termId, asgs, subsMap, attSet, codes, now) {
+  return computeReport_(s, asgsOfTerm_(asgs, termId), subsMap, attSet, codesFor_(codes, termId, s.room), now);
+}
+
+/** เทอมที่เปิดให้นักเรียนเห็นเป็นค่าเริ่มต้น = เทอมที่เปิดอยู่ล่าสุดในรายการ */
+function activeTermId_(terms) {
+  var open = terms.filter(function (t) { return t.open; });
+  return open.length ? open[open.length - 1].id : '';
 }
 
 /** อ่านข้อมูลทั้งหมดครั้งเดียว ใช้สรุปคะแนนทั้งห้อง/ทั้งโรงเรียน */
@@ -547,7 +577,7 @@ function bulkData_() {
     (attBy[id] = attBy[id] || {})[str_(r[C.ATT.CODE]).toUpperCase()] = true;
   });
   var now = new Date();
-  return { subsBy: subsBy, attBy: attBy, codesByRoom: issuedCodesByRoom_(now), asgs: assignments_(), now: now };
+  return { subsBy: subsBy, attBy: attBy, codes: issuedCodes_(now), asgs: assignments_(), now: now };
 }
 
 /** สร้างแท็บ 6_Master_Scores ใหม่ทั้งหมด (เรียกจากหน้าครู เมนูในชีต หรือ Trigger อัตโนมัติ) */
@@ -556,31 +586,46 @@ function rebuildMasterScores() {
   var studs = students_().slice().sort(function (a, b) {
     return a.room === b.room ? (Number(a.no) || 0) - (Number(b.no) || 0) : (a.room < b.room ? -1 : 1);
   });
-  var header = ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'คะแนนเช็คชื่อ (' + CONFIG.ATTENDANCE_FULL_SCORE + ')']
-    .concat(d.asgs.map(function (a) { return a.id + ' ' + a.title + ' (' + a.full + ')'; }))
-    .concat(['คะแนนรวม', 'คะแนนเต็มที่ถึงกำหนด', 'ร้อยละ', 'จำนวนงานค้างบังคับ', 'เกรดสุทธิ']);
-  var out = [header];
-  studs.forEach(function (s) {
-    var rep = computeReport_(s, d.asgs, d.subsBy[s.id] || {}, d.attBy[s.id] || {}, d.codesByRoom[s.room] || [], d.now);
-    var byId = {};
-    rep.items.forEach(function (it) { byId[it.id] = it; });
-    var row = [s.id, s.name, s.room, rep.attendance.score];
-    d.asgs.forEach(function (a) {
-      var it = byId[a.id];
-      row.push(!it ? '-' : (it.score === null ? '' : it.score));
+  // 1 ตารางต่อ 1 ภาคเรียน เรียงต่อกันลงมา (เว้น 1 แถวระหว่างตาราง)
+  var blocks = [], width = 1, nAsg = 0;
+  terms_().forEach(function (t) {
+    var asgs = asgsOfTerm_(d.asgs, t.id);
+    nAsg += asgs.length;
+    var header = ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'คะแนนเช็คชื่อ (' + CONFIG.ATTENDANCE_FULL_SCORE + ')']
+      .concat(asgs.map(function (a) { return a.id + ' ' + a.title + ' (' + a.full + ')'; }))
+      .concat(['คะแนนรวม', 'คะแนนเต็มที่ถึงกำหนด', 'ร้อยละ', 'จำนวนงานค้างบังคับ', 'เกรดสุทธิ']);
+    var rows = [['▶ ' + t.name + (t.sub ? ' · ' + t.sub : '') + ' (' + t.id + ')' + (t.open ? '' : ' [ปิดอยู่]')], header];
+    studs.forEach(function (s) {
+      var rep = computeReport_(s, asgs, d.subsBy[s.id] || {}, d.attBy[s.id] || {}, codesFor_(d.codes, t.id, s.room), d.now);
+      var byId = {};
+      rep.items.forEach(function (it) { byId[it.id] = it; });
+      var row = [s.id, s.name, s.room, rep.attendance.score];
+      asgs.forEach(function (a) {
+        var it = byId[a.id];
+        row.push(!it ? '-' : (it.score === null ? '' : it.score));
+      });
+      row.push(rep.total, rep.max, rep.percent, rep.missingRequired.length, rep.grade);
+      rows.push(row);
     });
-    row.push(rep.total, rep.max, rep.percent, rep.missingRequired.length, rep.grade);
-    out.push(row);
+    width = Math.max(width, header.length);
+    blocks.push({ rows: rows });
   });
+  var out = [], titleRows = [], headRows = [];
+  blocks.forEach(function (b, i) {
+    if (i) out.push([]);
+    titleRows.push(out.length + 1); headRows.push(out.length + 2);
+    b.rows.forEach(function (r) { out.push(r); });
+  });
+  out = out.map(function (r) { r = r.slice(); while (r.length < width) r.push(''); return r; });
   var sh = ss_().getSheetByName(SHEET.MASTER) || ss_().insertSheet(SHEET.MASTER);
   withLock_(function () {
-    sh.clearContents();
-    sh.getRange(1, 1, out.length, header.length).setValues(out);
-    sh.getRange(1, 1, 1, header.length).setFontWeight('bold');
-    sh.setFrozenRows(1);
+    sh.clear();
+    if (out.length) sh.getRange(1, 1, out.length, width).setValues(out);
+    titleRows.forEach(function (r) { sh.getRange(r, 1, 1, width).setFontWeight('bold').setBackground('#111827').setFontColor('#FBBF24'); });
+    headRows.forEach(function (r) { sh.getRange(r, 1, 1, width).setFontWeight('bold').setFontColor('#38BDF8'); });
     SpreadsheetApp.flush();
   });
-  return { students: studs.length, assignments: d.asgs.length, updatedAt: iso_(new Date()) };
+  return { students: studs.length, assignments: nAsg, terms: blocks.length, updatedAt: iso_(new Date()) };
 }
 
 /* ------------------------------ API ครู ------------------------------ */
@@ -590,8 +635,9 @@ function admInit_() {
   students_().forEach(function (s) { rooms[s.room] = (rooms[s.room] || 0) + 1; });
   return {
     rooms: Object.keys(rooms).sort().map(function (r) { return { room: r, count: rooms[r] }; }),
+    terms: terms_(),
     assignments: assignments_().map(function (a) {
-      return { id: a.id, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, manual: needsManual_(a.id) };
+      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, manual: needsManual_(a.id) };
     }),
     sheetUrl: ss_().getUrl(),
     attendanceFull: CONFIG.ATTENDANCE_FULL_SCORE,
@@ -615,14 +661,15 @@ function admGenCode_(p) {
     var now = new Date();
     var exp = new Date(now.getTime() + minutes * 60000);
     var period = str_(p.period) || fmtLocal_(now).substring(0, 10);
-    sh.appendRow([code, room, period, now, exp, STATUS.CODE_OPEN]);
+    var term = termIdOrDefault_(p.term);
+    sh.appendRow([code, room, period, now, exp, STATUS.CODE_OPEN, term]);
     SpreadsheetApp.flush();
-    return { code: code, room: room, period: period, open: iso_(now), expire: iso_(exp) };
+    return { code: code, room: room, period: period, term: term, open: iso_(now), expire: iso_(exp) };
   });
 }
 
 function admCodes_(p) {
-  var room = str_(p.room);
+  var room = str_(p.room), term = str_(p.term), def = defaultTermId_();
   var counts = {};
   rows_(SHEET.ATT).forEach(function (r) {
     var c = str_(r[C.ATT.CODE]).toUpperCase();
@@ -639,9 +686,10 @@ function admCodes_(p) {
       code: code, room: str_(r[C.CODE.ROOM]), period: str_(r[C.CODE.PERIOD]),
       open: iso_(toDate_(r[C.CODE.OPEN])), expire: iso_(exp),
       status: st, active: st === STATUS.CODE_OPEN && (!exp || now <= exp),
-      count: counts[code] || 0, roomSize: roomSize[str_(r[C.CODE.ROOM])] || 0, periods: periodWeight_(r[C.CODE.PERIOD])
+      count: counts[code] || 0, roomSize: roomSize[str_(r[C.CODE.ROOM])] || 0, periods: periodWeight_(r[C.CODE.PERIOD]),
+      term: str_(r[C.CODE.TERM]) || def
     };
-  }).filter(function (x) { return x.code && (!room || x.room === room); });
+  }).filter(function (x) { return x.code && (!room || sameRoom_(x.room, room)) && (!term || x.term === term); });
   return list.reverse().slice(0, Number(p.limit) || 40);
 }
 
@@ -671,7 +719,7 @@ function admCodeAttendance_(p) {
   rows_(SHEET.ATT).forEach(function (r) {
     if (str_(r[C.ATT.CODE]).toUpperCase() === code) seen[str_(r[C.ATT.ID])] = iso_(toDate_(r[C.ATT.TS]));
   });
-  var list = students_().filter(function (s) { return s.room === room; }).sort(byNo_).map(function (s) {
+  var list = students_().filter(function (s) { return sameRoom_(s.room, room); }).sort(byNo_).map(function (s) {
     return { no: s.no, id: s.id, name: s.name, time: seen[s.id] || null };
   });
   return { code: code, room: room, period: str_(info[C.CODE.PERIOD]), students: list };
@@ -683,7 +731,7 @@ function admSaveAssignment_(p) {
   var due = p.due && typeof p.due === 'object' ? p.due : {};
   Object.keys(due).forEach(function (k) { if (!due[k]) delete due[k]; });
   var row = [id, str_(p.lesson), str_(p.title), str_(p.file), Number(p.full) || 0, !!p.required,
-    Object.keys(due).length ? JSON.stringify(due) : ''];
+    Object.keys(due).length ? JSON.stringify(due) : '', p.term !== undefined ? termIdOrDefault_(p.term) : defaultTermId_()];
   return withLock_(function () {
     var sh = sh_(SHEET.ASG);
     var v = sh.getDataRange().getValues();
@@ -699,7 +747,8 @@ function admSaveAssignment_(p) {
         p.file !== undefined ? row[3] : cur[3],
         p.full !== undefined ? row[4] : cur[4],
         p.required !== undefined ? row[5] : cur[5],
-        p.due !== undefined ? row[6] : cur[6]
+        p.due !== undefined ? row[6] : cur[6],
+        p.term !== undefined ? row[7] : (cur[7] === undefined ? '' : cur[7])
       ];
       sh.getRange(at, 1, 1, merged.length).setValues([merged]);
     } else {
@@ -844,15 +893,60 @@ function admResetLine_(p) {
 }
 
 function admClassReport_(p) {
-  var room = str_(p.room);
+  var room = str_(p.room), term = termIdOrDefault_(p.term);
   var d = bulkData_();
+  var asgs = asgsOfTerm_(d.asgs, term);
   return students_().filter(function (s) { return !room || s.room === room; }).sort(byNo_).map(function (s) {
-    var rep = computeReport_(s, d.asgs, d.subsBy[s.id] || {}, d.attBy[s.id] || {}, d.codesByRoom[s.room] || [], d.now);
+    var rep = computeReport_(s, asgs, d.subsBy[s.id] || {}, d.attBy[s.id] || {}, codesFor_(d.codes, term, s.room), d.now);
     return {
       no: s.no, id: s.id, name: s.name, room: s.room, bound: !!s.lineId,
       attendance: rep.attendance, total: rep.total, max: rep.max, percent: rep.percent,
       grade: rep.grade, missing: rep.missingRequired.length, counts: rep.counts
     };
+  });
+}
+
+/** เพิ่ม/แก้ภาคเรียนในแท็บ 8_Terms (เปิด-ปิดให้นักเรียนเห็น, ชื่อวิชา, บทเรียน) */
+function admSaveTerm_(p) {
+  var id = str_(p.id);
+  if (!/^[\w\-]{1,20}$/.test(id)) throw err_('BAD_INPUT', 'รหัสเทอมใช้ได้เฉพาะ a-z 0-9 _ - (ไม่เกิน 20 ตัว)');
+  var lessons = Array.isArray(p.lessons) ? p.lessons : str_(p.lessons).split(/\n|\|/);
+  lessons = lessons.map(str_).filter(function (x) { return x; }).join(' | ');
+  return withLock_(function () {
+    var sh = termSheet_();
+    var v = sh.getDataRange().getValues();
+    var at = -1;
+    for (var i = 1; i < v.length; i++) if (str_(v[i][C.TERM.ID]) === id) at = i + 1;
+    var cur = at > 0 ? v[at - 1] : [id, '', '', '', false];
+    var row = [id,
+      p.name !== undefined ? str_(p.name) : cur[1],
+      p.sub !== undefined ? str_(p.sub) : cur[2],
+      p.lessons !== undefined ? lessons : cur[3],
+      p.open !== undefined ? !!p.open : bool_(cur[4])];
+    if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]);
+    else sh.appendRow(row);
+    SpreadsheetApp.flush();
+    clearCaches_();
+    return { id: id, created: at < 0, terms: terms_() };
+  });
+}
+
+/** เลื่อนชั้นทั้งระดับ: เปลี่ยน "ม.5/x" เป็น "ม.6/x" ในแท็บ 1_Students (ข้อมูลเทอมเดิมยังจับคู่ห้องได้ตามเลขห้อง) */
+function admPromote_(p) {
+  var from = str_(p.from), to = str_(p.to);
+  if (!from || !to || from === to) throw err_('BAD_INPUT', 'กรุณาระบุระดับชั้นเดิมและระดับชั้นใหม่');
+  return withLock_(function () {
+    var sh = sh_(SHEET.STUDENTS);
+    var last = sh.getLastRow();
+    if (last < 2) return { changed: 0 };
+    var rg = sh.getRange(2, C.STU.ROOM + 1, last - 1, 1);
+    var v = rg.getValues(), n = 0;
+    v.forEach(function (r) {
+      var room = str_(r[0]);
+      if (room.indexOf(from + '/') === 0) { r[0] = to + room.substring(from.length); n++; }
+    });
+    if (n) { rg.setValues(v); SpreadsheetApp.flush(); clearCaches_(); }
+    return { changed: n, from: from, to: to };
   });
 }
 
@@ -901,11 +995,93 @@ function assignments_() {
     return {
       id: str_(r[C.ASG.ID]), lesson: str_(r[C.ASG.LESSON]) || 'ทั่วไป', title: str_(r[C.ASG.TITLE]),
       file: str_(r[C.ASG.FILE]), full: Number(r[C.ASG.FULL]) || 0, required: bool_(r[C.ASG.REQ]),
-      due: parseDue_(r[C.ASG.DUE]), row: i + 2
+      due: parseDue_(r[C.ASG.DUE]), term: str_(r[C.ASG.TERM]), row: i + 2
     };
   }).filter(function (a) { return a.id; });
+  var def = defaultTermId_();
+  list.forEach(function (a) { if (!a.term || !findTerm_(a.term)) a.term = def; });
   cachePutJSON_('asg', list, CONFIG.ASG_CACHE_SEC);
   return list;
+}
+
+/* ---------- ภาคเรียน ---------- */
+
+function termSheet_() {
+  var sh = ss_().getSheetByName(SHEET.TERMS);
+  if (!sh) {
+    sh = ss_().insertSheet(SHEET.TERMS);
+    var h = HEADERS[SHEET.TERMS];
+    sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#111827').setFontColor('#38BDF8');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** รายการภาคเรียนตามลำดับในแท็บ 8_Terms · ยังไม่มีแท็บ = มี 1 เทอม เปิดอยู่ (ระบบเดิมใช้ได้ต่อ) */
+function terms_() {
+  var cached = cacheGetJSON_('terms');
+  if (cached) return cached;
+  var list = [];
+  var sh = ss_().getSheetByName(SHEET.TERMS);
+  if (sh && sh.getLastRow() > 1) {
+    list = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().map(function (r) {
+      return {
+        id: str_(r[C.TERM.ID]), name: str_(r[C.TERM.NAME]) || str_(r[C.TERM.ID]), sub: str_(r[C.TERM.SUB]),
+        lessons: str_(r[C.TERM.LESSONS]).split('|').map(str_).filter(function (x) { return x; }),
+        open: bool_(r[C.TERM.OPEN])
+      };
+    }).filter(function (t) { return t.id; });
+  }
+  if (!list.length) list = [{ id: 'T1', name: 'รายวิชา', sub: '', lessons: [], open: true }];
+  cachePutJSON_('terms', list, CONFIG.ASG_CACHE_SEC);
+  return list;
+}
+
+/** เทอมของใบงาน/รหัสคาบเดิมที่ยังไม่มีคอลัมน์รหัสเทอม = เทอมแรกในรายการ */
+function defaultTermId_() { return terms_()[0].id; }
+
+function termIdOrDefault_(id) {
+  id = str_(id);
+  return id && terms_().some(function (t) { return t.id === id; }) ? id : defaultTermId_();
+}
+
+function findTerm_(id) {
+  var list = terms_();
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+
+function asgsOfTerm_(asgs, termId) {
+  return asgs.filter(function (a) { return a.term === termId; });
+}
+
+function requireOpenTerm_(a) {
+  var t = findTerm_(a.term);
+  if (t && !t.open) throw err_('TERM_CLOSED', 'ภาคเรียน "' + t.name + '" ปิดอยู่ ยังเปิดใบงานนี้ไม่ได้');
+}
+
+/**
+ * เลขห้องหลังเครื่องหมาย / เช่น "ม.6/3" → "3"
+ * ใช้จับคู่ห้องข้ามระดับชั้นหลังเลื่อนชั้น (ม.5/3 เทอมที่แล้ว = ม.6/3 เทอมนี้)
+ */
+function section_(room) {
+  room = str_(room);
+  var m = room.match(/\/\s*([^\/]+)$/);
+  return m ? str_(m[1]) : room;
+}
+
+function sameRoom_(a, b) {
+  return str_(a) === str_(b) || section_(a) === section_(b);
+}
+
+/** คีย์กำหนดส่งที่ตรงกับห้องนี้: ชื่อห้องตรงกันก่อน แล้วจึงเลขห้องเดียวกัน (กรณีเลื่อนชั้นแล้ว) */
+function dueKeyFor_(due, room) {
+  if (due.hasOwnProperty(room)) return room;
+  var keys = Object.keys(due);
+  for (var i = 0; i < keys.length; i++) {
+    if (keys[i] !== 'default' && keys[i] !== '*' && sameRoom_(keys[i], room)) return keys[i];
+  }
+  return null;
 }
 
 function findAssignment_(id) {
@@ -916,19 +1092,20 @@ function findAssignment_(id) {
 }
 
 function publicAssignment_(a, room) {
-  return { id: a.id, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: iso_(dueFor_(a, room)) };
+  return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: iso_(dueFor_(a, room)) };
 }
 
 /** ใบงานนี้มอบหมายให้ห้องนี้ไหม: JSON ว่าง = ทุกห้อง, มี "default" = ทุกห้อง, ไม่งั้นต้องมีชื่อห้อง */
 function appliesTo_(a, room) {
   var keys = Object.keys(a.due || {});
   if (!keys.length) return true;
-  return a.due.hasOwnProperty(room) || a.due.hasOwnProperty('default') || a.due.hasOwnProperty('*');
+  return !!dueKeyFor_(a.due, room) || a.due.hasOwnProperty('default') || a.due.hasOwnProperty('*');
 }
 
 function dueFor_(a, room) {
   var d = a.due || {};
-  var v = d.hasOwnProperty(room) ? d[room] : (d['default'] != null ? d['default'] : d['*']);
+  var k = dueKeyFor_(d, room);
+  var v = k ? d[k] : (d['default'] != null ? d['default'] : d['*']);
   return v ? toDate_(v) : null;
 }
 
@@ -979,18 +1156,24 @@ function attendedCodes_(studentId) {
   return set;
 }
 
-/** รหัสคาบที่เปิดไปแล้วของแต่ละห้อง (นับเป็นจำนวนคาบทั้งหมด) */
-function issuedCodesByRoom_(now) {
-  var by = {};
+/** รหัสคาบที่เปิดไปแล้วทั้งหมด [{code, w(จำนวนคาบ), room, term}] */
+function issuedCodes_(now) {
+  var def = defaultTermId_(), list = [];
   rows_(SHEET.CODES).forEach(function (r) {
     var st = str_(r[C.CODE.STATUS]);
     if (st === 'ยกเลิก') return;
     var open = toDate_(r[C.CODE.OPEN]);
     if (open && open > now) return;
-    var room = str_(r[C.CODE.ROOM]);
-    (by[room] = by[room] || []).push({ code: str_(r[C.CODE.CODE]).toUpperCase(), w: periodWeight_(r[C.CODE.PERIOD]) });
+    var code = str_(r[C.CODE.CODE]).toUpperCase();
+    if (!code) return;
+    list.push({ code: code, w: periodWeight_(r[C.CODE.PERIOD]), room: str_(r[C.CODE.ROOM]), term: str_(r[C.CODE.TERM]) || def });
   });
-  return by;
+  return list;
+}
+
+/** รหัสคาบของห้องนี้ในเทอมนี้ (จับคู่ตามเลขห้อง เพราะชื่อระดับชั้นเปลี่ยนเมื่อเลื่อนชั้น) */
+function codesFor_(codes, termId, room) {
+  return codes.filter(function (c) { return c.term === termId && sameRoom_(c.room, room); });
 }
 
 /**
@@ -1135,7 +1318,7 @@ function cachePutJSON_(key, obj, ttl) {
 
 function clearCaches_() {
   var c = CacheService.getScriptCache();
-  c.removeAll(['students:n', 'asg:n']);
+  c.removeAll(['students:n', 'asg:n', 'terms:n']);
 }
 
 /* ------------------------------ เมนู/ติดตั้ง ------------------------------ */
@@ -1153,7 +1336,7 @@ function onOpen() {
 function onEdit(e) {
   try {
     var n = e && e.range && e.range.getSheet().getName();
-    if (n === SHEET.STUDENTS || n === SHEET.ASG) clearCaches_();
+    if (n === SHEET.STUDENTS || n === SHEET.ASG || n === SHEET.TERMS) clearCaches_();
   } catch (x) { /* ignore */ }
 }
 
@@ -1171,12 +1354,12 @@ function installTriggers() {
 }
 
 /**
- * รันครั้งแรกจากเมนูหรือ Editor: สร้าง 6 แท็บ + หัวตาราง + ข้อมูลตัวอย่าง + สุ่ม ADMIN_KEY
+ * รันครั้งแรกจากเมนูหรือ Editor: สร้าง 8 แท็บ + หัวตาราง + ข้อมูลตัวอย่าง + สุ่ม ADMIN_KEY
  * รันซ้ำได้ ไม่ลบข้อมูลเดิม
  */
 function setup() {
   var ss = ss_();
-  var textCols = { '1_Students': [2], '3_Attendance': [2], '5_Submissions': [3], '6_Master_Scores': [1], '2_CheckIn_Codes': [1], '7_Drafts': [3] };
+  var textCols = { '1_Students': [2], '3_Attendance': [2], '5_Submissions': [3], '6_Master_Scores': [1], '2_CheckIn_Codes': [1], '7_Drafts': [3], '8_Terms': [1] };
   Object.keys(HEADERS).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) {
@@ -1193,6 +1376,18 @@ function setup() {
   // ชีตเดิมที่สร้างก่อนมีคอลัมน์หมายเหตุ → เติมหัวคอลัมน์ I ให้
   var subSh = ss.getSheetByName(SHEET.SUB);
   if (!str_(subSh.getRange(1, C.SUB.NOTE + 1).getValue())) subSh.getRange(1, C.SUB.NOTE + 1).setValue('หมายเหตุ').setFontWeight('bold');
+  // ชีตเดิมที่สร้างก่อนมีภาคเรียน → เติมหัวคอลัมน์ "รหัสเทอม" (แถวเดิมที่เว้นว่าง = เทอมแรกใน 8_Terms)
+  [[SHEET.CODES, C.CODE.TERM], [SHEET.ASG, C.ASG.TERM]].forEach(function (x) {
+    var sh = ss.getSheetByName(x[0]);
+    if (!str_(sh.getRange(1, x[1] + 1).getValue())) sh.getRange(1, x[1] + 1).setValue('รหัสเทอม').setFontWeight('bold');
+  });
+  var termSh = ss.getSheetByName(SHEET.TERMS);
+  if (termSh.getLastRow() === 1) {
+    termSh.getRange(2, 1, 2, 5).setValues([
+      ['A1', 'ดาราศาสตร์ 1', 'ม.5 ภาคเรียนที่ 2', 'บทที่ 1 เอกภพและกาแล็กซี | บทที่ 2 ดาวฤกษ์ | บทที่ 3 ระบบสุริยะ', true],
+      ['A2', 'ดาราศาสตร์ 2', 'ม.6 ภาคเรียนที่ 1', 'บทที่ 1 ทรงกลมฟ้า | บทที่ 2 ตำแหน่งปรากฏของดาวเคราะห์ | บทที่ 3 เทคโนโลยีอวกาศ', false]
+    ]);
+  }
 
   var stu = ss.getSheetByName(SHEET.STUDENTS);
   if (stu.getLastRow() === 1) {
@@ -1204,11 +1399,11 @@ function setup() {
   }
   var asg = ss.getSheetByName(SHEET.ASG);
   if (asg.getLastRow() === 1) {
-    asg.getRange(2, 1, 2, 7).setValues([
+    asg.getRange(2, 1, 2, 8).setValues([
       ['ws01', 'บทที่ 1 ทรงกลมฟ้า', 'ใบงาน 1.1 พิกัดขอบฟ้า มุมเงย-มุมทิศ', 'ws01-celestial-sphere.html', 10, true,
-        '{"default":"2026-12-31 16:30","ม.6/2":"2027-01-05 16:30"}'],
+        '{"default":"2026-12-31 16:30","ม.6/2":"2027-01-05 16:30"}', 'A2'],
       ['ws02', 'บทที่ 2 ดาวฤกษ์', 'ใบงาน 2.1 ความสว่างและสีของดาวฤกษ์', 'ws02-star-brightness.html', 10, false,
-        '{"default":"2027-01-15"}']
+        '{"default":"2027-01-15"}', 'A1']
     ]);
   }
 

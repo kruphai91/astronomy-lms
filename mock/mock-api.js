@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var KEY = 'astrolms-mock-db-v1';
+  var KEY = 'astrolms-mock-db-v2';
   if (/[?&]reset=1/.test(location.search)) {
     localStorage.removeItem(KEY);
     localStorage.removeItem('astrolms-mock-uid');
@@ -19,6 +19,8 @@
 
   if (!env._hasData()) {
     be.setup();
+    // โหมดทดลอง: เปิดทั้ง 2 ภาคเรียน ให้เห็นแท็บเทอม (ของจริงเทอม A2 เริ่มต้นแบบปิด)
+    be.handle({ action: 'saveTerm', adminKey: 'demo', payload: { id: 'A2', open: true } });
     var ss = env.SpreadsheetApp.getActiveSpreadsheet();
     var stu = ss.getSheetByName('1_Students');
     var names = ['นางสาวกานต์ธิดา ศรีสุข', 'นางสาวขวัญข้าว ใจดี', 'นางสาวจิราพร แสงทอง', 'นางสาวชนิดา มีสุข',
@@ -27,7 +29,7 @@
     stu.appendRow([2, '10042', 'นางสาวพิมพ์ชนก ทางช้างเผือก', 'ม.6/2', '']);
     var now = Date.now();
     be.handle({ action: 'saveAssignment', adminKey: 'demo', payload: {
-      id: 'ws00', lesson: 'บทนำ เตรียมตัวออกเดินทาง', title: 'ใบงาน 0 สำรวจความรู้เดิม', file: '_template.html',
+      id: 'ws00', term: 'A1', lesson: 'บทที่ 1 เอกภพและกาแล็กซี', title: 'ใบงาน 0 สำรวจความรู้เดิม', file: '_template.html',
       full: 5, required: true, due: { default: new Date(now - 3 * 864e5).toISOString().slice(0, 10) + ' 16:30' }
     } });
     // ย้าย ws00 ขึ้นแถวแรกให้อยู่บทแรก
