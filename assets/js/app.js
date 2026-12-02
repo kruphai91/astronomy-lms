@@ -162,7 +162,7 @@
     var greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'ราตรีสวัสดิ์ใต้แสงดาว';
     main.innerHTML = '<div class="view stack">' +
       '<div class="card card-glow hero-card"><div class="hero-text"><p class="eyebrow">' + esc(CFG.COURSE) + ' · ' + esc(CFG.TERM) + '</p>' +
-      '<h1>' + greet + ', ' + esc(s.name.split(' ')[0]) + '</h1>' +
+      '<h1>' + greet + ', ' + esc(s.name) + '</h1>' +
       '<p class="muted" style="margin:0">ชั้น ' + esc(s.room) + ' · เลขที่ ' + esc(s.no) + ' · เลขประจำตัว ' + esc(s.id) + '</p>' +
       (upcoming[0] ? '<a class="btn btn-primary" style="margin-top:16px" href="#/ws/' + encodeURIComponent(upcoming[0].id) + '">' + icon('rocket') + ' ภารกิจถัดไป: ' + esc(upcoming[0].title) + '</a>' : '') +
       '</div>' + UI.armillary() + '</div>' +
