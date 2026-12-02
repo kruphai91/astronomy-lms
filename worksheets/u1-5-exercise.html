@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root{--ink:#e8eaff;--muted:#a5b4fc;--glass:rgba(255,255,255,.08);--line:rgba(165,180,252,.3);--accent2:#22d3ee}
+*{box-sizing:border-box}
+html{background:#070b1f}
+body{font-family:IBM Plex Sans Thai,sans-serif;max-width:820px;margin:auto;padding:16px;color:var(--ink);line-height:1.6}
+
+/* ===== พื้นหลังอวกาศ ===== */
+.space{position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(ellipse at 15% 10%,rgba(168,85,247,.38),transparent 45%),
+  radial-gradient(ellipse at 85% 35%,rgba(34,211,238,.22),transparent 45%),
+  radial-gradient(ellipse at 50% 100%,rgba(236,72,153,.28),transparent 55%),
+  linear-gradient(180deg,#070b1f,#140c38 60%,#1e0b3a)}
+.stars,.stars2{position:fixed;inset:0;z-index:-1;pointer-events:none;animation:twinkle 4s ease-in-out infinite alternate}
+.stars{background-size:220px 220px;background-image:
+  radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),
+  radial-gradient(1px 1px at 90px 120px,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 160px 60px,#c7d2fe,transparent),
+  radial-gradient(1px 1px at 50px 180px,#fff,transparent),
+  radial-gradient(2px 2px at 190px 170px,#fde68a,transparent),
+  radial-gradient(1px 1px at 130px 15px,#fff,transparent)}
+.stars2{background-size:330px 330px;opacity:.8;animation-delay:2s;background-image:
+  radial-gradient(1px 1px at 60px 80px,#fff,transparent),
+  radial-gradient(2px 2px at 250px 40px,#a5f3fc,transparent),
+  radial-gradient(1.5px 1.5px at 300px 210px,#fff,transparent),
+  radial-gradient(1px 1px at 150px 290px,#fbcfe8,transparent),
+  radial-gradient(1.5px 1.5px at 20px 250px,#fff,transparent)}
+.shoot{position:fixed;width:130px;height:2px;z-index:-1;opacity:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff);transform:rotate(18deg);animation:shoot 9s linear infinite}
+@keyframes twinkle{from{opacity:.45}to{opacity:1}}
+@keyframes shoot{0%{left:-15%;top:6%;opacity:0}2%{opacity:1}12%{left:110%;top:40%;opacity:0}100%{left:110%;top:40%;opacity:0}}
+@keyframes float{50%{transform:translateY(-7px)}}
+
+/* ===== ภาพหัวเรื่อง ===== */
+.hero{border-radius:18px;overflow:hidden;margin-bottom:12px;border:1px solid var(--line);
+  background:linear-gradient(135deg,rgba(99,102,241,.25),rgba(236,72,153,.15))}
+.hero svg{display:block;width:100%;height:auto}
+.hero .tw{animation:twinkle 2.5s ease-in-out infinite alternate}
+.hero .tw:nth-of-type(2n){animation-delay:1.2s}
+.hero .rocket{animation:float 3s ease-in-out infinite}
+
+/* ===== หัวข้อ ===== */
+h1{font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;font-weight:500;font-size:1.35rem;margin:0 0 16px;padding:14px 16px;border-radius:14px;
+  background:linear-gradient(90deg,rgba(167,139,250,.38),rgba(34,211,238,.25));border:1px solid var(--line);
+  text-shadow:0 0 14px rgba(167,139,250,.8);color:#fff}
+h1 small{display:block;font-family:IBM Plex Sans Thai,sans-serif;font-size:.95rem;color:#c7d2fe;text-shadow:none}
+h2{font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;font-weight:500;font-size:1.1rem;margin-top:28px;padding-left:10px;border-left:4px solid var(--accent2);color:#fff}
+h2::before{content:'✦ ';color:#fcd34d}
+
+/* ===== การ์ดและช่องกรอก ===== */
+.card,.q{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card p{margin:0 0 8px}
+label{display:block;font-size:.9rem;color:var(--muted);margin-top:6px}
+input:not([type=checkbox]),textarea{width:100%;padding:12px;font-size:1rem;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.95);color:#1e1b4b;font-family:inherit}
+input:focus,textarea:focus{outline:3px solid rgba(34,211,238,.55)}
+textarea{resize:vertical;min-height:80px}
+textarea:disabled{background:rgba(255,255,255,.75);color:#1e1b4b}
+.main{width:100%;padding:14px;font-size:1.1rem;font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;color:#fff;border:0;border-radius:999px;margin-top:10px;cursor:pointer;
+  background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4);box-shadow:0 0 20px rgba(124,58,237,.6)}
+.main:disabled{opacity:.5}
+.err{color:#fda4af}
+.muted{color:var(--muted);font-size:.85rem}
+.hidden{display:none!important}
+
+/* ===== ใบงานถูก/ผิด (Pre-test) ===== */
+.q{display:flex;align-items:center;gap:10px}
+.n{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#1e1b4b;
+  background:radial-gradient(circle at 35% 35%,#fde68a,#f97316 60%,#7c2d12);box-shadow:0 0 10px rgba(249,115,22,.6)}
+.t{flex:1}
+.q button{flex:none;width:52px;height:52px;font-size:1.5rem;border:2px solid var(--line);border-radius:12px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.q button.on.T{background:#16a34a;border-color:#4ade80;box-shadow:0 0 14px #22c55e}
+.q button.on.F{background:#dc2626;border-color:#f87171;box-shadow:0 0 14px #ef4444}
+
+/* ===== สถานะและลิงก์ ===== */
+.status{border-radius:12px;padding:12px;margin:10px 0}
+.status.wait{background:rgba(250,204,21,.12);border:1px solid #facc15}
+.status.done{background:rgba(34,197,94,.15);border:1px solid #4ade80}
+.status p{margin:4px 0}
+.res{display:inline-block;padding:10px 16px;border-radius:999px;border:1px solid var(--accent2);color:#67e8f9;text-decoration:none;background:rgba(34,211,238,.1)}
+.diagram img{width:100%;border-radius:12px;border:2px solid var(--line);display:block;background:#fff}
+
+/* ===== ข้อ 1 เติมคำ + เรียงลำดับ ===== */
+select{width:100%;padding:12px;font-size:1rem;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.95);color:#1e1b4b;font-family:inherit}
+select:focus{outline:3px solid rgba(34,211,238,.55)}
+select:disabled{background:rgba(255,255,255,.75);color:#1e1b4b;opacity:1}
+select.ok{outline:3px solid #4ade80}
+select.bad{outline:3px solid #f87171}
+.bank{display:flex;flex-wrap:wrap;gap:8px;padding:12px;margin:10px 0;border:2px solid #fdba74;border-radius:14px;background:rgba(253,186,116,.08)}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid #c4b5fd;background:rgba(124,58,237,.38);color:#fff;font-weight:600;font-size:.95rem}
+.chip.used{opacity:.4;text-decoration:line-through}
+.proc{border-left:6px solid #a78bfa}
+.ptext{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
+.blank{display:inline-block;padding:0 6px 0 0;color:#fde68a;font-weight:600}
+.prow{display:grid;grid-template-columns:1fr 150px;gap:10px}
+@media(max-width:520px){.prow{grid-template-columns:1fr}}
+
+/* ===== ข้อ 2 ถูก/ผิด และเฉลย ===== */
+.q.tf{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center}
+.tfb{display:flex;gap:8px}
+@media(max-width:520px){.q.tf{grid-template-columns:34px 1fr}.tfb{grid-column:2}}
+.q button:disabled{opacity:1;color:#fff;cursor:default}
+.q.ok{border-color:#4ade80;background:rgba(34,197,94,.12)}
+.q.bad{border-color:#f87171;background:rgba(239,68,68,.12)}
+.guide{grid-column:1/-1;background:rgba(34,197,94,.12);border-left:4px solid #4ade80;padding:8px 10px;margin:8px 0 0;font-size:.92rem;border-radius:6px;color:#dcfce7}
+
+/* ===== ปุ่มบันทึกฉบับร่าง ===== */
+.draftbar{margin-top:14px}
+.main.draft{margin-top:0;background:rgba(34,211,238,.12);border:2px solid var(--accent2);color:#67e8f9;box-shadow:none}
+.main.draft:disabled{opacity:.6}
+#draftMsg{margin:6px 2px 0;text-align:center}
+#draftMsg.ok{color:#86efac}
+#draftMsg.warn{color:#fcd34d}
+#draftMsg.bad{color:#fda4af}
+
+/* ===== หน้าส่งงานเสร็จ ===== */
+#step3{text-align:center}
+#step3::before{content:'🚀';display:block;font-size:4rem;animation:float 2s ease-in-out infinite}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<style>
+  /* ---- เพิ่มสำหรับระบบ Astro LMS ---- */
+  .lms-lock-banner{position:sticky;top:0;z-index:10;margin:-16px -16px 14px;padding:10px 16px;background:rgba(52,211,153,.16);color:#a7f3d0;border-bottom:1px solid rgba(52,211,153,.45);font-weight:600;backdrop-filter:blur(8px)}
+  .lms-preview-bar{margin:-16px -16px 14px;padding:10px 16px;background:#FBBF24;color:#1f1300;font-size:.88rem}
+  .lms-preview-bar button{font:inherit;font-size:.8rem;border:1px solid #1f1300;background:transparent;border-radius:6px;padding:2px 8px;cursor:pointer}
+  .lms-locked textarea,.lms-locked input,.lms-locked select{cursor:default}
+</style>
+<link rel="stylesheet" href="ws-legacy.css?v=1">
+</head>
+<body>
+  <div class="space"></div><div class="stars"></div><div class="stars2"></div><div class="shoot"></div>
+
+<div class="hero">
+<svg viewBox="0 0 800 200" aria-hidden="true">
+  <defs>
+    <radialGradient id="pl" cx="35%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#f97316"/><stop offset="1" stop-color="#7c2d12"/>
+    </radialGradient>
+    <radialGradient id="gx" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#c4b5fd"/>
+      <stop offset=".7" stop-color="#6366f1" stop-opacity=".45"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mn" cx="35%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#0369a1"/>
+    </radialGradient>
+  </defs>
+
+  <!-- ดาวระยิบระยับ -->
+  <circle class="tw" cx="40" cy="30" r="2" fill="#fff"/>
+  <circle class="tw" cx="330" cy="160" r="1.5" fill="#fff"/>
+  <circle class="tw" cx="480" cy="30" r="2" fill="#fde68a"/>
+  <circle class="tw" cx="520" cy="170" r="1.5" fill="#fff"/>
+  <circle class="tw" cx="760" cy="180" r="2" fill="#a5f3fc"/>
+  <circle class="tw" cx="300" cy="25" r="1.5" fill="#fff"/>
+
+  <!-- กาแล็กซีกังหัน -->
+  <g transform="translate(640 100) rotate(-25)">
+    <ellipse rx="135" ry="42" fill="url(#gx)"/>
+    <ellipse rx="85" ry="24" fill="url(#gx)"/>
+    <ellipse rx="24" ry="13" fill="#fff" opacity=".9"/>
+  </g>
+
+  <!-- ดาวเคราะห์มีวงแหวน -->
+  <g transform="translate(130 105)">
+    <ellipse rx="95" ry="22" fill="none" stroke="#fcd34d" stroke-width="6" opacity=".45" transform="rotate(-15)"/>
+    <circle r="55" fill="url(#pl)"/>
+    <path d="M-52 -14 Q0 -4 52 -16" stroke="#fed7aa" stroke-width="5" fill="none" opacity=".5"/>
+    <path d="M-50 12 Q0 22 50 10" stroke="#9a3412" stroke-width="4" fill="none" opacity=".4"/>
+    <path d="M -95 0 A 95 22 0 0 0 95 0" fill="none" stroke="#fde68a" stroke-width="6" transform="rotate(-15)"/>
+  </g>
+
+  <!-- ดวงจันทร์ -->
+  <circle cx="265" cy="48" r="16" fill="url(#mn)"/>
+
+  <!-- จรวด -->
+  <g transform="translate(420 105) rotate(40)">
+    <g class="rocket">
+      <path d="M-7 22 Q0 52 7 22Z" fill="#fb923c"/>
+      <path d="M0 -40 C14 -25 14 10 10 22 L-10 22 C-14 10 -14 -25 0 -40Z" fill="#f1f5f9"/>
+      <circle cy="-10" r="7" fill="#38bdf8" stroke="#334155" stroke-width="2"/>
+      <path d="M-10 8 L-22 28 L-10 22Z M10 8 L22 28 L10 22Z" fill="#ef4444"/>
+    </g>
+  </g>
+</svg>
+</div>
+<h1 id="title">แบบฝึกหัดท้ายบท บทที่ 1</h1>
+
+<div id="step2">
+
+  <h2>ข้อ 1 เติมคำและเรียงลำดับวิวัฒนาการ</h2>
+  <p>นำคำหรือข้อความที่กำหนด มาเติมในช่องว่างให้สอดคล้องกับกระบวนการที่เกิดขึ้นระหว่างวิวัฒนาการของเอกภพ และเรียงลำดับกระบวนการดังกล่าวตามลำดับวิวัฒนาการของเอกภพ โดยเลือกหมายเลข 1–5 (1 = เกิดก่อนสุด)</p>
+  <div class="bank" id="bank"></div>
+  <div id="procs"></div>
+
+  <h2>ข้อ 2 ข้อความถูกหรือผิด</h2>
+  <p>พิจารณาข้อความต่อไปนี้ แล้วแตะเครื่องหมาย ✓ หน้าข้อความที่ถูก หรือเครื่องหมาย ✗ หน้าข้อความที่ผิด</p>
+  <div id="tfs"></div>
+
+  <h2>ข้อ 3–5 ตอบคำถาม</h2>
+  <div id="qs"></div>
+
+</div>
+
+<script src="../assets/js/lms-sdk.js"></script>
+<script>
+/* ===== แบบฝึกหัดท้ายบท บทที่ 1 เชื่อมกับระบบ Astro LMS (lms-sdk.js) — เนื้อหาจาก Code.gs เดิม =====
+   คำตอบ: fill1..5 = คำที่เติม, ord1..5 = ลำดับ, tf1..9 = "true"/"false", q3..q5 = อัตนัย */
+const CFG = {
+ "title": "แบบฝึกหัดท้ายบท บทที่ 1",
+ "words": [
+  "อะตอมของไฮโดรเจนและฮีเลียม",
+  "นิวเคลียสของฮีเลียม",
+  "กาแล็กซีรุ่นแรก",
+  "โปรตอนและนิวตรอน",
+  "พลังงาน"
+ ],
+ "processes": [
+  "เกิดจากโปรตอนและนิวตรอนรวมตัวกัน",
+  "เกิดจากอนุภาคและปฏิยานุภาครวมตัวกัน",
+  "เกิดจากควาร์กบางชนิดรวมตัวกัน",
+  "เกิดจากธาตุไฮโดรเจนและฮีเลียมรวมกัน",
+  "เกิดจากนิวเคลียสของไฮโดรเจนและนิวเคลียสของฮีเลียมรวมกันกับอิเล็กตรอน"
+ ],
+ "statements": [
+  "กาแล็กซีกำเนิดมาพร้อมกับเอกภพ",
+  "อุณหภูมิของเอกภพลดลง หลังจากกำเนิดของเอกภพ",
+  "อะตอมของธาตุไฮโดรเจนและฮีเลียมเกิดขึ้นตั้งแต่เวลา 10⁻³² วินาทีหลังบิกแบง",
+  "ไมโครเวฟพื้นหลังจากอวกาศเป็นคลื่นแม่เหล็กไฟฟ้าที่หลงเหลืออยู่จากกำเนิดเอกภพ",
+  "อุณหภูมิเฉลี่ยของเอกภพในปัจจุบันสอดคล้องกับอุณหภูมิของไมโครเวฟพื้นหลังจากอวกาศ",
+  "ความสัมพันธ์ระหว่างความเร็วในการเคลื่อนที่ของกาแล็กซีออกจากผู้สังเกตกับระยะห่างของกาแล็กซีจากผู้สังเกต เป็นส่วนหนึ่งของหลักฐานที่สนับสนุนทฤษฎีบิกแบง",
+  "กาแล็กซีรุ่นแรกเกิดจากการรวมตัวกันของธาตุไฮโดรเจนและฮีเลียมที่เกิดจากบิกแบง",
+  "ระบบสุริยะอยู่ที่บริเวณใจกลางกาแล็กซีทางช้างเผือก",
+  "มนุษย์สามารถสังเกตเห็นกาแล็กซีทางช้างเผือกทั้งหมดได้จากโลกด้วยตาเปล่า"
+ ],
+ "questions": [
+  "อุณหภูมิของเอกภพในช่วงแรกแตกต่างจากอุณหภูมิของเอกภพในปัจจุบันอย่างไร เพราะเหตุใด",
+  "ถ้าหากมีใครกล่าวว่า “ดาวฤกษ์ทั้งหมดที่เห็นบนท้องฟ้าด้วยตาเปล่าเป็นดาวฤกษ์ที่อยู่ในกาแล็กซีทางช้างเผือก” นักเรียนเห็นด้วยหรือไม่ เพราะเหตุใด",
+  "ทางช้างเผือกกับกาแล็กซีทางช้างเผือก เกี่ยวข้องกันอย่างไร"
+ ]
+};
+const $ = id => document.getElementById(id);
+const NB = '\u00a0', FIRST_Q = 3, R = CFG.processes.length;
+const fillSels = [], blanks = [], chips = [];
+
+CFG.words.forEach(w => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = w; chips.push(c); $('bank').appendChild(c); });
+function refreshBank() {
+  const used = fillSels.map(s => s.value).filter(Boolean);
+  chips.forEach(c => c.classList.toggle('used', used.indexOf(c.textContent) >= 0));
+  fillSels.forEach((s, p) => { blanks[p].textContent = s.value || NB; });
+}
+const opt = (v, t) => `<option value="${v}">${t}</option>`;
+CFG.processes.forEach((txt, p) => {
+  const card = document.createElement('div');
+  card.className = 'card proc';
+  card.dataset.label = 'ข้อ 1 บรรทัดที่ ' + (p + 1);
+  card.innerHTML = `<p class="ptext"><span class="n">${p + 1}</span><span class="t"><span class="blank">${NB}</span><span> ${txt}</span></span></p>
+    <div class="prow">
+      <label>เลือกคำที่เติม<select data-q="fill${p + 1}" aria-label="คำที่เติม บรรทัดที่ ${p + 1}">${opt('', '— เลือกคำ —')}${CFG.words.map(w => opt(w, w)).join('')}</select></label>
+      <label>ลำดับวิวัฒนาการ<select data-q="ord${p + 1}" aria-label="ลำดับวิวัฒนาการ บรรทัดที่ ${p + 1}">${opt('', '— เลือกลำดับ —')}${CFG.processes.map((_, n) => opt(n + 1, n + 1)).join('')}</select></label>
+    </div>`;
+  blanks.push(card.querySelector('.blank'));
+  fillSels.push(card.querySelector('select'));
+  $('procs').appendChild(card);
+});
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('select[data-q^="fill"]')) refreshBank(); });
+document.addEventListener('lms:restored', refreshBank);
+
+CFG.statements.forEach((txt, i) => {
+  const card = document.createElement('div');
+  card.className = 'q tf';
+  card.dataset.label = 'ข้อ 2.' + (i + 1);
+  card.innerHTML = `<span class="n">${i + 1}</span><div class="t">${txt}</div>
+    <div class="tfb"><button type="button" class="T" data-v="true" aria-label="ถูก">✓</button><button type="button" class="F" data-v="false" aria-label="ผิด">✗</button></div>`;
+  let val = null;
+  const paint = () => card.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val));
+  card.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.disabled) return; val = val === b.dataset.v ? null : b.dataset.v; paint(); LMS.changed(); });
+  $('tfs').appendChild(card);
+  LMS.register('tf' + (i + 1), {
+    label: 'ข้อ 2.' + (i + 1),
+    get: () => val,
+    set: v => { val = v === 'true' || v === true ? 'true' : v === 'false' || v === false ? 'false' : null; paint(); },
+    disable: () => card.querySelectorAll('button').forEach(b => { b.disabled = true; })
+  });
+});
+
+CFG.questions.forEach((q, i) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.label = 'ข้อ ' + (i + FIRST_Q);
+  card.innerHTML = `<p><b>${i + FIRST_Q}.</b> ${q}</p><textarea data-q="q${i + FIRST_Q}" placeholder="พิมพ์คำตอบ" maxlength="3000"></textarea>`;
+  $('qs').appendChild(card);
+});
+</script>
+</body>
+</html>

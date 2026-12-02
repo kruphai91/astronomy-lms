@@ -400,10 +400,11 @@ function gradeAuto_(asgId, answers) {
       out.detail[name] = { max: pts, manual: true };
       return;
     }
-    var ok = checkAnswer_(k, v);
+    // multi + partial: ได้คะแนนตามสัดส่วนที่ติ๊กถูก หักตามที่ติ๊กเกิน (ต่ำสุด 0) — แบบ 'match' ของใบงานเดิม
+    var frac = (k.type === 'multi' && k.partial) ? partialMulti_(k, v) : (checkAnswer_(k, v) ? 1 : 0);
     out.max += pts;
-    if (ok) out.score += pts;
-    out.detail[name] = { max: pts, got: ok ? pts : 0, correct: ok };
+    out.score += pts * frac;
+    out.detail[name] = { max: pts, got: round2_(pts * frac), correct: frac === 1 };
   });
   out.score = round2_(out.score);
   return out;
@@ -435,6 +436,15 @@ function checkAnswer_(k, v) {
     default:
       return false;
   }
+}
+
+function partialMulti_(k, v) {
+  var norm = function (x) { return String(x).toLowerCase().replace(/\s+/g, ''); };
+  var want = (Array.isArray(k.answer) ? k.answer : [k.answer]).map(norm);
+  var got = (Array.isArray(v) ? v : (v === undefined || v === null || v === '' ? [] : [v])).map(norm);
+  if (!want.length) return 0;
+  var right = got.filter(function (g) { return want.indexOf(g) >= 0; }).length;
+  return Math.max(0, (right - (got.length - right)) / want.length);
 }
 
 function needsManual_(asgId) {
@@ -1214,69 +1224,169 @@ function setup() {
   return msg;
 }
 
-/**
- * ============================================================================
- *  เฉลยใบงาน (เก็บไว้ฝั่งหลังบ้านเท่านั้น นักเรียนมองไม่เห็น)
- * ============================================================================
- *  โครงสร้าง:  ANSWER_KEYS[รหัสใบงาน][ชื่อข้อ] = { type, answer, points, ... }
- *  ชื่อข้อ ต้องตรงกับ data-q="..." ในไฟล์ใบงาน HTML
- *
- *  type ที่รองรับ
- *   'truefalse'  answer: 'true' หรือ 'false'
- *   'choice'     answer: 'b'  (หรือ ['b','c'] ถ้ายอมรับได้หลายคำตอบ)
- *   'multi'      answer: ['a','c']   ต้องเลือกครบและไม่เกิน
- *   'number'     answer: 13.4, tolerance: 1   (ยอมให้คลาดเคลื่อน ±1)
- *   'text'       accept: ['ซิริอุส','sirius']  (ไม่สนช่องว่าง/ตัวพิมพ์), contains: true = มีคำนี้อยู่ก็ถูก
- *   'manual'     ครูตรวจเอง (อัตนัย) — ระบบจะขึ้นสถานะ "รอครูตรวจ"
- *
- *  สำหรับ Simulation ที่ส่งค่ามาเป็น object เช่น sim1 = {alt: 30, az: 225}
- *   ให้ใช้  q: 'sim1', field: 'alt'  เพื่อตรวจทีละค่า
- *
- *  คะแนนที่ใช้จริง = "คะแนนครูตรวจ" (ถ้าครูกรอก) ไม่งั้นใช้ "คะแนนอัตโนมัติ"
- *  ดังนั้นใบงานที่มีข้ออัตนัย ครูควรกรอกคะแนนรวมทั้งใบในหน้าตรวจงาน
- * ============================================================================
- */
 var ANSWER_KEYS = {
-
-  // ใบงาน 0 สำรวจความรู้เดิม (ไฟล์ _template.html) เต็ม 5
-  ws00: {
-    q1: { type: 'truefalse', answer: 'true', points: 1 },
-    q2: { type: 'choice', answer: 'c', points: 1 },
-    q3: { type: 'number', answer: 8, tolerance: 0, points: 1 },
-    q4: { type: 'text', accept: ['ดวงจันทร์', 'จันทร์', 'moon', 'the moon'], points: 1 },
-    q5: { type: 'manual', points: 1 }
+  "ws00": {
+    "q1": {
+      "type": "truefalse",
+      "answer": "true",
+      "points": 1
+    },
+    "q2": {
+      "type": "choice",
+      "answer": "c",
+      "points": 1
+    },
+    "q3": {
+      "type": "number",
+      "answer": 8,
+      "tolerance": 0,
+      "points": 1
+    },
+    "q4": {
+      "type": "text",
+      "accept": [
+        "ดวงจันทร์",
+        "จันทร์",
+        "moon",
+        "the moon"
+      ],
+      "points": 1
+    },
+    "q5": {
+      "type": "manual",
+      "points": 1
+    }
   },
-
-  // ใบงาน 1.1 พิกัดขอบฟ้า มุมเงย-มุมทิศ (เต็ม 10)
-  ws01: {
-    q1: { type: 'truefalse', answer: 'true', points: 1, label: 'ทรงกลมฟ้ามีผู้สังเกตอยู่ที่ศูนย์กลาง' },
-    q2: { type: 'truefalse', answer: 'false', points: 1, label: 'มุมทิศวัดจากทิศใต้' },
-    q3: { type: 'choice', answer: 'b', points: 1, label: 'จุดเหนือศีรษะ = จุดยอดฟ้า (Zenith)' },
-    q4: { type: 'choice', answer: 'b', points: 1, label: 'มุมทิศ 90° = ทิศตะวันออก' },
-    q5: { type: 'multi', answer: ['a', 'c'], points: 1, label: 'พิกัดขอบฟ้า = มุมเงย + มุมทิศ' },
-    q6: { type: 'number', answer: 13.4, tolerance: 1, points: 2, label: 'มุมเงยดาวเหนือที่ชลบุรี ≈ 13.4°' },
-    sim1_alt: { type: 'number', q: 'sim1', field: 'alt', answer: 30, tolerance: 4, points: 1, label: 'Simulation มุมเงย 30°' },
-    sim1_az: { type: 'number', q: 'sim1', field: 'az', answer: 225, tolerance: 6, points: 1, label: 'Simulation มุมทิศ 225°' },
-    q8: { type: 'manual', points: 1, label: 'อธิบายเหตุที่มุมเงยดาวเหนือขึ้นกับละติจูด' }
+  "ws01": {
+    "q1": {
+      "type": "truefalse",
+      "answer": "true",
+      "points": 1,
+      "label": "ทรงกลมฟ้ามีผู้สังเกตอยู่ที่ศูนย์กลาง"
+    },
+    "q2": {
+      "type": "truefalse",
+      "answer": "false",
+      "points": 1,
+      "label": "มุมทิศวัดจากทิศใต้"
+    },
+    "q3": {
+      "type": "choice",
+      "answer": "b",
+      "points": 1,
+      "label": "จุดเหนือศีรษะ = จุดยอดฟ้า (Zenith)"
+    },
+    "q4": {
+      "type": "choice",
+      "answer": "b",
+      "points": 1,
+      "label": "มุมทิศ 90° = ทิศตะวันออก"
+    },
+    "q5": {
+      "type": "multi",
+      "answer": [
+        "a",
+        "c"
+      ],
+      "points": 1,
+      "label": "พิกัดขอบฟ้า = มุมเงย + มุมทิศ"
+    },
+    "q6": {
+      "type": "number",
+      "answer": 13.4,
+      "tolerance": 1,
+      "points": 2,
+      "label": "มุมเงยดาวเหนือที่ชลบุรี ≈ 13.4°"
+    },
+    "sim1_alt": {
+      "type": "number",
+      "q": "sim1",
+      "field": "alt",
+      "answer": 30,
+      "tolerance": 4,
+      "points": 1,
+      "label": "Simulation มุมเงย 30°"
+    },
+    "sim1_az": {
+      "type": "number",
+      "q": "sim1",
+      "field": "az",
+      "answer": 225,
+      "tolerance": 6,
+      "points": 1,
+      "label": "Simulation มุมทิศ 225°"
+    },
+    "q8": {
+      "type": "manual",
+      "points": 1,
+      "label": "อธิบายเหตุที่มุมเงยดาวเหนือขึ้นกับละติจูด"
+    }
   },
-
-  // ใบงาน 2.1 ความสว่างและสีของดาวฤกษ์ (เต็ม 10)
-  ws02: {
-    q1: { type: 'choice', answer: 'd', points: 1, label: 'โชติมาตร -1.5 สว่างที่สุด' },
-    q2: { type: 'number', answer: 100, tolerance: 0, points: 2, label: 'ต่างกัน 5 โชติมาตร = 100 เท่า' },
-    q3: { type: 'number', answer: 2.51, tolerance: 0.02, points: 1, label: 'ต่างกัน 1 โชติมาตร ≈ 2.51 เท่า' },
-    q4_blue: { type: 'choice', answer: 'o', points: 1, label: 'ดาวสีน้ำเงิน → O' },
-    q4_yellow: { type: 'choice', answer: 'g', points: 1, label: 'ดาวสีเหลือง → G' },
-    q4_red: { type: 'choice', answer: 'm', points: 1, label: 'ดาวสีแดง → M' },
-    q5: { type: 'truefalse', answer: 'true', points: 1, label: 'ดวงอาทิตย์สเปกตรัม G' },
-    q6: { type: 'text', accept: ['ซิริอุส', 'ซีริอุส', 'sirius', 'ดาวซิริอุส', 'ดาวซีริอุส', 'ดาวโจร'], points: 1, label: 'ดาวซิริอุส' },
-    q7: { type: 'manual', points: 1, label: 'อธิบายความสัมพันธ์สีกับอุณหภูมิ' }
+  "ws02": {
+    "q1": {
+      "type": "choice",
+      "answer": "d",
+      "points": 1,
+      "label": "โชติมาตร -1.5 สว่างที่สุด"
+    },
+    "q2": {
+      "type": "number",
+      "answer": 100,
+      "tolerance": 0,
+      "points": 2,
+      "label": "ต่างกัน 5 โชติมาตร = 100 เท่า"
+    },
+    "q3": {
+      "type": "number",
+      "answer": 2.51,
+      "tolerance": 0.02,
+      "points": 1,
+      "label": "ต่างกัน 1 โชติมาตร ≈ 2.51 เท่า"
+    },
+    "q4_blue": {
+      "type": "choice",
+      "answer": "o",
+      "points": 1,
+      "label": "ดาวสีน้ำเงิน → O"
+    },
+    "q4_yellow": {
+      "type": "choice",
+      "answer": "g",
+      "points": 1,
+      "label": "ดาวสีเหลือง → G"
+    },
+    "q4_red": {
+      "type": "choice",
+      "answer": "m",
+      "points": 1,
+      "label": "ดาวสีแดง → M"
+    },
+    "q5": {
+      "type": "truefalse",
+      "answer": "true",
+      "points": 1,
+      "label": "ดวงอาทิตย์สเปกตรัม G"
+    },
+    "q6": {
+      "type": "text",
+      "accept": [
+        "ซิริอุส",
+        "ซีริอุส",
+        "sirius",
+        "ดาวซิริอุส",
+        "ดาวซีริอุส",
+        "ดาวโจร"
+      ],
+      "points": 1,
+      "label": "ดาวซิริอุส"
+    },
+    "q7": {
+      "type": "manual",
+      "points": 1,
+      "label": "อธิบายความสัมพันธ์สีกับอุณหภูมิ"
+    }
   }
-
-  // เพิ่มใบงานใหม่ต่อจากนี้ เช่น
-  // , ws03: { q1: { type: 'choice', answer: 'a', points: 1 } }
 };
-
     return { handle: handle_, setup: setup, rebuild: rebuildMasterScores, keys: ANSWER_KEYS };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = createMockBackend;
