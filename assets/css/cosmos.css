@@ -416,6 +416,33 @@ a { color: var(--nebula); text-decoration: none; }
 @keyframes arm-pulse { 50% { transform: scale(1.6); opacity: .08; } }
 @media (prefers-reduced-motion: reduce) { .arm-spin, .arm-spin-rev, .arm-pulse { animation: none; } }
 
+/* ---------- นาฬิกาท้องฟ้าจำลอง (sky.js) ---------- */
+.sky-pill { position: fixed; left: 14px; bottom: 14px; z-index: 40; font-size: .78rem; }
+.sky-pill.hidden { display: none; }
+.sky-pill-main {
+  display: flex; align-items: center; gap: 7px; padding: 6px 12px 6px 10px; border-radius: 999px; cursor: pointer;
+  background: rgba(11,15,25,.78); border: 1px solid rgba(56,189,248,.28); color: var(--text-dim); font: inherit;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.35);
+}
+.sky-pill-main:hover { border-color: rgba(56,189,248,.55); }
+.sky-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--nebula); box-shadow: 0 0 8px var(--nebula); animation: twinkle 2s ease-in-out infinite alternate; }
+.sky-pill-time { font-family: var(--font-head); color: var(--gold); font-size: .9rem; font-weight: 600; }
+.sky-pill-speed:not(:empty) { font-family: var(--font-head); color: var(--nebula); padding: 0 6px; border-radius: 6px; background: rgba(56,189,248,.12); }
+.sky-pill-menu {
+  display: none; position: absolute; left: 0; bottom: calc(100% + 8px); width: 230px; padding: 8px; border-radius: 14px;
+  background: rgba(11,15,25,.95); border: 1px solid var(--line-strong); box-shadow: var(--shadow);
+}
+.sky-pill.open .sky-pill-menu { display: block; animation: rise .18s ease-out; }
+.sky-pill-menu [data-i] {
+  display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left;
+}
+.sky-pill-menu [data-i]:hover { background: rgba(148,163,184,.08); }
+.sky-pill-menu [data-i].on { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.45); }
+.sky-pill-menu small { color: var(--muted); }
+.sky-pill-note { margin-top: 6px; padding: 8px 10px 2px; border-top: 1px solid var(--line); color: var(--muted); font-size: .72rem; line-height: 1.6; }
+.sky-pill-now { margin-top: 4px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-dim); font: inherit; cursor: pointer; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -449,5 +476,7 @@ a { color: var(--nebula); text-decoration: none; }
   .task > .task-action .btn { width: 100%; }
   h1 { font-size: 1.35rem; }
   .hero-card { min-height: 0; }
+  .sky-pill { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px); left: 10px; }
+  .sky-pill-label { display: none; }
   .hero-card .armillary { position: absolute; right: -60px; top: -40px; width: 210px; height: 210px; margin: 0; opacity: .5; }
 }
