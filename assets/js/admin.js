@@ -142,20 +142,47 @@
   /* ============================ เช็คชื่อ ============================ */
 
   async function tabCheckin(pane) {
-    var today = new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' });
+    // วันที่วันนี้ (เวลาไทย) รูปแบบ yyyy-mm-dd สำหรับปฏิทิน
+    var todayISO = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    var lastPeriods = [];
+    try { lastPeriods = JSON.parse(localStorage.getItem('astrolms-last-periods') || '[]'); } catch (x) { /* ignore */ }
     pane.innerHTML = '<div class="grid grid-2">' +
       '<div class="card"><div class="card-title">' + icon('sparkle') + '<h3>สุ่มรหัสเช็คอิน 5 หลัก</h3></div>' +
       '<div class="form-grid"><label class="field"><span>ห้อง</span>' + roomSelect('ciRoom', S.room) + '</label>' +
-      '<label class="field"><span>วันที่/คาบ</span><input class="input" id="ciPeriod" value="' + esc(today) + ' คาบ 1"></label>' +
+      '<label class="field"><span>วันที่</span><input class="input" type="date" id="ciDate" value="' + todayISO + '"></label>' +
       '<label class="field"><span>หมดอายุใน</span><select class="input" id="ciMin"><option value="5">5 นาที</option><option value="10">10 นาที</option><option value="15" selected>15 นาที</option><option value="30">30 นาที</option><option value="60">60 นาที</option></select></label></div>' +
+      '<div class="field" style="margin:14px 0 0"><span>คาบที่สอน <small class="muted">(เลือกได้มากกว่า 1 คาบ · คาบคู่จะนับคะแนนเช็คชื่อเป็น 2 คาบ)</small></span>' +
+      '<div class="period-chips" id="ciPeriods">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+        return '<label><input type="checkbox" value="' + n + '"' + (lastPeriods.indexOf(n) >= 0 ? ' checked' : '') + '><span>คาบ ' + n + '</span></label>';
+      }).join('') + '</div><div class="small muted" id="ciPreview" style="margin-top:8px"></div></div>' +
       '<button class="btn btn-primary btn-block" id="genBtn" style="margin-top:14px">' + icon('sparkle') + ' สุ่มรหัสและแสดงบนจอ</button></div>' +
       '<div class="card" id="ciLive"><div class="empty" style="padding:20px">' + icon('telescope') + '<p>รหัสที่สุ่มจะแสดงที่นี่ พร้อมจำนวนนักเรียนที่เช็คอินแบบสด</p></div></div>' +
       '</div><div class="card" style="margin-top:16px"><div class="card-title">' + icon('list') + '<h3>รหัสล่าสุด</h3></div><div id="ciList"></div></div>';
     $('#ciRoom').onchange = function () { S.room = this.value; loadList(); };
+    function selectedPeriods() {
+      return $$('#ciPeriods input:checked').map(function (i) { return +i.value; }).sort(function (a, b) { return a - b; });
+    }
+    // ข้อความที่บันทึกลงชีต เช่น "2 ธ.ค. 69 · คาบ 3, 4"
+    function periodText() {
+      var d = $('#ciDate').value, ps = selectedPeriods();
+      if (!d || !ps.length) return '';
+      var th = new Date(d + 'T12:00:00+07:00').toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' });
+      return th + ' · คาบ ' + ps.join(', ');
+    }
+    function updatePreview() {
+      var t = periodText(), n = selectedPeriods().length;
+      $('#ciPreview').innerHTML = t ? 'จะบันทึกเป็น: <b style="color:var(--gold)">' + esc(t) + '</b>' + (n > 1 ? ' (นับเป็น ' + n + ' คาบ)' : '') : 'เลือกวันที่และคาบอย่างน้อย 1 คาบ';
+    }
+    $('#ciDate').onchange = updatePreview;
+    $('#ciPeriods').onchange = updatePreview;
+    updatePreview();
     $('#genBtn').onclick = async function () {
+      var period = periodText();
+      if (!period) return UI.toast('กรุณาเลือกวันที่และคาบอย่างน้อย 1 คาบ', 'err');
+      try { localStorage.setItem('astrolms-last-periods', JSON.stringify(selectedPeriods())); } catch (x) { /* ignore */ }
       busy(this, true, 'กำลังสุ่ม...');
       try {
-        var r = await API.call('genCode', { room: $('#ciRoom').value, period: $('#ciPeriod').value, minutes: $('#ciMin').value });
+        var r = await API.call('genCode', { room: $('#ciRoom').value, period: period, minutes: $('#ciMin').value });
         showLive(r.code, r.expire, r.room);
         loadList();
       } catch (e) { UI.toast(e.message, 'err'); }
@@ -168,7 +195,7 @@
         $('#ciList').innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ห้อง</th><th>วันที่/คาบ</th><th>หมดอายุ</th><th class="num">มาเรียน</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
           list.map(function (c) {
             return '<tr><td class="mono" style="color:var(--gold)">' + esc(c.code) + '</td><td>' + esc(c.room) + '</td><td>' + esc(c.period) + '</td><td>' + UI.fmtDate(c.expire) + '</td>' +
-              '<td class="num">' + c.count + '/' + c.roomSize + '</td><td>' + (c.active ? '<span class="chip done">เปิดอยู่</span>' : '<span class="chip todo">ปิดแล้ว</span>') + '</td>' +
+              '<td class="num">' + c.count + '/' + c.roomSize + (c.periods > 1 ? '<br><span class="small muted">' + c.periods + ' คาบ</span>' : '') + '</td><td>' + (c.active ? '<span class="chip done">เปิดอยู่</span>' : '<span class="chip todo">ปิดแล้ว</span>') + '</td>' +
               '<td><button class="btn btn-sm" data-show="' + esc(c.code) + '" data-exp="' + esc(c.expire) + '" data-room="' + esc(c.room) + '">ดูรายชื่อ</button> ' +
               (c.active ? '<button class="btn btn-sm btn-danger" data-close="' + esc(c.code) + '">ปิดรหัส</button>' : '') + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<p class="muted">ยังไม่มีรหัสของห้องนี้</p>';

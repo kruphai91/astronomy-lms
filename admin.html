@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/cosmos.css">
+<link rel="stylesheet" href="assets/css/cosmos.css?v=4">
 <style>
   .adm-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 18px; }
   .adm-tabs button { flex: none; display: flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-dim); font: inherit; cursor: pointer; }
@@ -34,6 +34,14 @@
   .grade-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
   .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
   .switch input { width: 20px; height: 20px; accent-color: var(--nebula); }
+  .period-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .period-chips label { cursor: pointer; position: relative; }
+  .period-chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .period-chips span { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text-dim); font-size: .9rem; transition: .15s; user-select: none; }
+  .period-chips label:hover span { border-color: rgba(56,189,248,.5); }
+  .period-chips input:checked + span { background: linear-gradient(135deg, rgba(56,189,248,.25), rgba(129,140,248,.25)); border-color: var(--nebula); color: #fff; box-shadow: 0 0 12px rgba(56,189,248,.3); }
+  .period-chips input:focus-visible + span { outline: 2px solid var(--nebula); outline-offset: 2px; }
+  input[type="date"].input { color-scheme: dark; }
   .projector { position: fixed; inset: 0; z-index: 90; background: var(--bg0); display: grid; place-items: center; padding: 20px; }
   @media (max-width: 860px) { .grade-layout { grid-template-columns: 1fr; } }
 </style>
@@ -42,7 +50,7 @@
 <div class="cosmos-bg" aria-hidden="true"></div>
 <header class="app-header">
   <a class="brand" href="admin.html">
-    <span class="brand-logo" style="background:radial-gradient(circle at 35% 30%,#fde68a,#d97706 70%)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 15l13-6.5M6.5 19l3-6.4M13 19l-3-6.4M3.2 12.6l2.6 5.2 3.1-1.6-2.6-5.2zM9 9.7l1.9 3.8 8.8-4.4-1.9-3.8z"/></svg></span>
+    <span class="brand-logo brand-logo-solid"><svg class="icon"><use href="#i-telescope"/></svg></span>
     <span class="brand-text"><span class="brand-title">Mission Control</span><span class="brand-sub">หลังบ้านครู · Astro LMS</span></span>
   </a>
   <span class="spacer"></span>
@@ -55,8 +63,10 @@
 <script>
   if (LMS_CONFIG.MOCK) document.write('<script src="mock/gas-shim.js"><\/script><script src="mock/backend-bundle.js"><\/script><script src="mock/mock-api.js"><\/script>');
 </script>
-<script src="assets/js/ui.js"></script>
-<script src="assets/js/api.js"></script>
-<script src="assets/js/admin.js"></script>
+<script src="assets/js/icons.js?v=4"></script>
+<script src="assets/js/sky.js?v=4"></script>
+<script src="assets/js/ui.js?v=4"></script>
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/admin.js?v=4"></script>
 </body>
 </html>
