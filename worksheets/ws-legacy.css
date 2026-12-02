@@ -1,0 +1,84 @@
+/* ws-legacy.css — ผสานธีมใบงานเดิม (Apps Script) ให้เป็นธีม Deep Cosmos เดียวกับเว็บหลัก
+   ลิงก์ไว้ "หลัง" <style> เดิมของใบงาน เพื่อทับสี ฟอนต์ การ์ด และช่องกรอก โดยไม่แตะเนื้อหา/Simulation */
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap');
+
+:root {
+  color-scheme: dark;
+  --nebula: #38BDF8; --galaxy: #818CF8; --gold: #FBBF24;
+  --text: #E5E7EB; --ok: #34D399; --bad: #F87171;
+  /* ตัวแปรของใบงานเดิม → สี Deep Cosmos */
+  --ink: #E5E7EB; --muted: #94A3B8; --glass: rgba(17,24,39,.6);
+  --line: rgba(148,163,184,.18); --accent2: #38BDF8;
+}
+
+/* พื้นหลัง: โปร่งใส ให้เห็นท้องฟ้าจำลองของเว็บหลัก (เลิกใช้พื้นหลังม่วง-ชมพูเดิม) */
+html { background: transparent !important; }
+body { font-family: 'IBM Plex Sans Thai', system-ui, sans-serif !important; color: var(--text); padding: 22px; max-width: 900px; font-size: 16px; line-height: 1.65; }
+body.lms-standalone { background: #0B0F19; }
+.space, .stars, .stars2, .shoot { display: none !important; }
+
+/* ฟอนต์หัวข้อ/ตัวเลข/ปุ่ม */
+h1, h2, h3, h4, .main, .sbtn, .n, .num, .pill, .chip, .simtitle, .big, .readout, th {
+  font-family: 'Chakra Petch', 'IBM Plex Sans Thai', sans-serif !important;
+}
+button, select, input, textarea { font-family: inherit; }
+
+/* ภาพหัวเรื่อง */
+.hero { border-radius: 16px; border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(56,189,248,.12), rgba(129,140,248,.14)) !important; }
+
+/* หัวข้อ */
+h1 { font-weight: 600; text-shadow: none; color: #fff; border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(56,189,248,.14), rgba(129,140,248,.14)) !important; }
+h1 small { font-family: 'IBM Plex Sans Thai', sans-serif !important; color: #CBD5E1; }
+h2 { font-weight: 600; color: var(--galaxy); border-left-color: var(--nebula) !important; }
+h2::before { color: var(--gold) !important; }
+h3 { font-weight: 600; }
+
+/* การ์ด */
+.card, .q, .box, .sim, .sim-sec, .sec, .note, .howto, .doc, .guide, .period, .proc {
+  background: rgba(17,24,39,.6) !important; border-color: var(--line) !important;
+  border-radius: 16px; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+label { color: var(--muted); }
+
+/* ช่องกรอก: พื้นเข้มแบบเว็บหลัก (เดิมเป็นพื้นขาว) */
+input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select {
+  background: rgba(11,15,25,.65) !important; color: var(--text) !important;
+  border: 1px solid rgba(148,163,184,.3) !important; border-radius: 12px;
+}
+input:focus, textarea:focus, select:focus { outline: none !important; border-color: var(--nebula) !important; box-shadow: 0 0 0 3px rgba(56,189,248,.2); }
+textarea:disabled, input:disabled, select:disabled { background: rgba(11,15,25,.45) !important; color: #CBD5E1 !important; border-style: dashed !important; opacity: 1; }
+select option { background: #111827; color: var(--text); }
+input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--nebula); }
+::placeholder { color: #64748B; }
+
+/* ปุ่ม */
+.main { background: linear-gradient(135deg, #38BDF8, #818CF8) !important; color: #0B0F19 !important; box-shadow: 0 6px 22px rgba(56,189,248,.25) !important; }
+.res { border-color: rgba(56,189,248,.45) !important; color: var(--nebula) !important; background: rgba(56,189,248,.1) !important; }
+.sbtn { border-color: var(--line); }
+
+/* เลขข้อ: วงกลมฟ้าแบบเว็บหลัก (เดิมเป็นลูกไฟส้ม) */
+.n, .num { background: rgba(56,189,248,.15) !important; color: var(--nebula) !important; box-shadow: none !important; }
+
+/* ปุ่มถูก/ผิด */
+.q button.on.T { background: rgba(52,211,153,.22) !important; border-color: var(--ok) !important; color: #A7F3D0 !important; box-shadow: none !important; }
+.q button.on.F { background: rgba(248,113,113,.22) !important; border-color: var(--bad) !important; color: #FECACA !important; box-shadow: none !important; }
+
+/* ตาราง 1.1 และคลังคำ 1.5 */
+.chk { border-color: var(--line) !important; background: rgba(11,15,25,.5) !important; border-radius: 12px; }
+.chk:has(input:checked) { border-color: var(--nebula) !important; background: rgba(56,189,248,.12) !important; }
+.bank { background: rgba(251,191,36,.06) !important; border-color: rgba(251,191,36,.35) !important; }
+.chip { border-color: rgba(251,191,36,.4) !important; color: #FDE68A !important; background: rgba(251,191,36,.08) !important; }
+.chip.used { opacity: .4; }
+.blank { color: var(--gold) !important; border-bottom-color: var(--gold) !important; }
+
+/* ตารางทั่วไป */
+table { border-color: var(--line); }
+th { background: rgba(56,189,248,.1) !important; color: #E0F2FE !important; }
+td, th { border-color: var(--line) !important; }
+
+.muted, .hint { color: var(--muted) !important; }
+a { color: var(--nebula); }
+
+@media (max-width: 600px) { body { padding: 14px; font-size: 15.5px; } }

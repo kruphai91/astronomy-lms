@@ -2,12 +2,11 @@
 <html>
 <head>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root{--ink:#e8eaff;--muted:#a5b4fc;--glass:rgba(255,255,255,.08);--line:rgba(165,180,252,.3);--accent2:#22d3ee}
 *{box-sizing:border-box}
 html{background:#070b1f}
-body{font-family:Sarabun,Tahoma,sans-serif;max-width:820px;margin:auto;padding:16px;color:var(--ink);line-height:1.6}
+body{font-family:IBM Plex Sans Thai,sans-serif;max-width:820px;margin:auto;padding:16px;color:var(--ink);line-height:1.6}
 
 /* ===== พื้นหลังอวกาศ ===== */
 .space{position:fixed;inset:0;z-index:-2;background:
@@ -44,11 +43,11 @@ body{font-family:Sarabun,Tahoma,sans-serif;max-width:820px;margin:auto;padding:1
 .hero .rocket{animation:float 3s ease-in-out infinite}
 
 /* ===== หัวข้อ ===== */
-h1{font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1.35rem;margin:0 0 16px;padding:14px 16px;border-radius:14px;
+h1{font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;font-weight:500;font-size:1.35rem;margin:0 0 16px;padding:14px 16px;border-radius:14px;
   background:linear-gradient(90deg,rgba(167,139,250,.38),rgba(34,211,238,.25));border:1px solid var(--line);
   text-shadow:0 0 14px rgba(167,139,250,.8);color:#fff}
-h1 small{display:block;font-family:Sarabun,sans-serif;font-size:.95rem;color:#c7d2fe;text-shadow:none}
-h2{font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1.1rem;margin-top:28px;padding-left:10px;border-left:4px solid var(--accent2);color:#fff}
+h1 small{display:block;font-family:IBM Plex Sans Thai,sans-serif;font-size:.95rem;color:#c7d2fe;text-shadow:none}
+h2{font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;font-weight:500;font-size:1.1rem;margin-top:28px;padding-left:10px;border-left:4px solid var(--accent2);color:#fff}
 h2::before{content:'✦ ';color:#fcd34d}
 
 /* ===== การ์ดและช่องกรอก ===== */
@@ -61,7 +60,7 @@ input:not([type=checkbox]),textarea{width:100%;padding:12px;font-size:1rem;borde
 input:focus,textarea:focus{outline:3px solid rgba(34,211,238,.55)}
 textarea{resize:vertical;min-height:80px}
 textarea:disabled{background:rgba(255,255,255,.75);color:#1e1b4b}
-.main{width:100%;padding:14px;font-size:1.1rem;font-family:Mitr,Sarabun,sans-serif;color:#fff;border:0;border-radius:999px;margin-top:10px;cursor:pointer;
+.main{width:100%;padding:14px;font-size:1.1rem;font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;color:#fff;border:0;border-radius:999px;margin-top:10px;cursor:pointer;
   background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4);box-shadow:0 0 20px rgba(124,58,237,.6)}
 .main:disabled{opacity:.5}
 .err{color:#fda4af}
@@ -90,7 +89,7 @@ textarea:disabled{background:rgba(255,255,255,.75);color:#1e1b4b}
 #tbl .period:nth-child(3){--c:#fb7185} #tbl .period:nth-child(4){--c:#e879f9}
 #tbl .period:nth-child(5){--c:#a78bfa} #tbl .period:nth-child(6){--c:#60a5fa}
 .period{border-left:6px solid var(--c,#a78bfa)}
-.period h3{margin:0;font-family:Mitr,Sarabun,sans-serif;font-weight:500;font-size:1rem;color:#fff}
+.period h3{margin:0;font-family:Chakra Petch,IBM Plex Sans Thai,sans-serif;font-weight:500;font-size:1rem;color:#fff}
 .period .temp{color:var(--c);font-size:.9rem;margin:2px 0 10px}
 .items{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 @media(min-width:700px){.items{grid-template-columns:1fr 1fr 1fr}}
@@ -118,6 +117,7 @@ textarea:disabled{background:rgba(255,255,255,.75);color:#1e1b4b}
   .lms-preview-bar button{font:inherit;font-size:.8rem;border:1px solid #1f1300;background:transparent;border-radius:6px;padding:2px 8px;cursor:pointer}
   .lms-locked textarea,.lms-locked input,.lms-locked select{cursor:default}
 </style>
+<link rel="stylesheet" href="ws-legacy.css?v=1">
 </head>
 <body>
   <div class="space"></div><div class="stars"></div><div class="stars2"></div><div class="shoot"></div>
