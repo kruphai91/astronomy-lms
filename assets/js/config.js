@@ -3,10 +3,10 @@
  */
 window.LMS_CONFIG = {
   // URL ของ Apps Script Web App (ลงท้ายด้วย /exec)
-  API_URL: 'https://script.google.com/macros/s/PASTE_DEPLOYMENT_ID_HERE/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbxpQtW19K72nKjSNvJaSYAUgUnTwvn7LvsmMA06GR4jKQle9oroLoAyb1Ha5Dtx_2r0/exec',
 
   // LIFF ID จาก LINE Developers Console (รูปแบบ 1234567890-AbCdEfGh)
-  LIFF_ID: 'PASTE_LIFF_ID_HERE',
+  LIFF_ID: '2012909403-F5lj8nVv',
 
   // โหมดทดลอง: true = ใช้ฐานข้อมูลจำลองในเบราว์เซอร์ (ไม่ต่อ LINE/Google)
   // 'auto' = เปิดเองเมื่อยังไม่ได้ใส่ API_URL หรือเมื่อเปิดด้วย ?mock=1
@@ -17,8 +17,8 @@ window.LMS_CONFIG = {
   ALLOW_DEV: false,
 
   SCHOOL: 'โรงเรียนชลกันยานุกูล',
-  COURSE: 'โลก ดาราศาสตร์ และอวกาศ',
-  TEACHER: 'ครูไผ่',
+  COURSE: 'โลก ดาราศาสตร์ และอวกาศ 1',
+  TEACHER: 'ครูพินิจ โสบรรเทา',
   TERM: 'ภาคเรียนที่ 2/2569',
 
   // เปลี่ยนเลขนี้ทุกครั้งที่แก้ไฟล์ใบงาน เพื่อบังคับให้มือถือโหลดไฟล์ใหม่ (กันแคช)
