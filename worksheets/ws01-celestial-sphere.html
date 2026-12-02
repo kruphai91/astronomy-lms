@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ใบงาน 1.1 พิกัดขอบฟ้า มุมเงย-มุมทิศ</title>
+<link rel="stylesheet" href="ws-base.css">
+<style>
+  /* สไตล์เฉพาะใบงานนี้ — ไม่กระทบใบงานอื่นเพราะอยู่ใน iframe แยกกัน */
+  .sky-wrap { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 18px; align-items: center; }
+  #sky { width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair; border-radius: 50%; display: block; }
+  .lms-locked #sky { cursor: default; }
+  .readout { font-family: 'Chakra Petch'; font-size: 1.15rem; color: var(--gold); margin: 6px 0 14px; }
+  .slider { margin-bottom: 14px; }
+  .slider label { display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); }
+  .slider input { width: 100%; accent-color: var(--nebula); }
+  @media (max-width: 640px) { .sky-wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-assignment="ws01">
+
+<div class="ws-intro">
+  <h2>🔭 ใบงาน 1.1 ระบบพิกัดขอบฟ้า: มุมเงยและมุมทิศ</h2>
+  <p><b>จุดประสงค์:</b> ระบุตำแหน่งดาวบนทรงกลมฟ้าด้วยมุมเงย (Altitude) และมุมทิศ (Azimuth)</p>
+  <p><b>คำชี้แจง:</b> ตอบให้ครบทุกข้อ ระบบบันทึกฉบับร่างให้อัตโนมัติ เมื่อพร้อมแล้วกด "ส่งงาน" ด้านล่าง (ส่งแล้วแก้ไขไม่ได้)</p>
+</div>
+
+<div class="ws-part">ตอนที่ 1 ถูกหรือผิด</div>
+
+<section class="q" data-label="ข้อ 1">
+  <div class="q-head"><span class="q-no">1</span><p class="q-text">ทรงกลมฟ้าเป็นทรงกลมสมมติขนาดใหญ่ โดยมีผู้สังเกตอยู่ที่ศูนย์กลาง</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="tf">
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="true"> ✔ ถูก</label>
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="false"> ✘ ผิด</label>
+  </div>
+</section>
+
+<section class="q" data-label="ข้อ 2">
+  <div class="q-head"><span class="q-no">2</span><p class="q-text">มุมทิศ (Azimuth) วัดจากทิศใต้ไปทางทิศตะวันออกตามแนวขอบฟ้า</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="tf">
+    <label class="opt"><input type="radio" name="q2" data-q="q2" value="true"> ✔ ถูก</label>
+    <label class="opt"><input type="radio" name="q2" data-q="q2" value="false"> ✘ ผิด</label>
+  </div>
+</section>
+
+<div class="ws-part">ตอนที่ 2 เลือกคำตอบ</div>
+
+<section class="q" data-label="ข้อ 3">
+  <div class="q-head"><span class="q-no">3</span><p class="q-text">จุดบนทรงกลมฟ้าที่อยู่เหนือศีรษะผู้สังเกตพอดี เรียกว่าอะไร</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="opts cols-2">
+    <label class="opt"><input type="radio" name="q3" data-q="q3" value="a"> ก. จุดต่ำสุด (Nadir)</label>
+    <label class="opt"><input type="radio" name="q3" data-q="q3" value="b"> ข. จุดยอดฟ้า (Zenith)</label>
+    <label class="opt"><input type="radio" name="q3" data-q="q3" value="c"> ค. ขั้วฟ้าเหนือ</label>
+    <label class="opt"><input type="radio" name="q3" data-q="q3" value="d"> ง. จุดวสันตวิษุวัต</label>
+  </div>
+</section>
+
+<section class="q" data-label="ข้อ 4">
+  <div class="q-head"><span class="q-no">4</span><p class="q-text">ดาวที่มีมุมทิศ 90° อยู่ทางทิศใดของผู้สังเกต</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="opts cols-2">
+    <label class="opt"><input type="radio" name="q4" data-q="q4" value="a"> ก. ทิศเหนือ</label>
+    <label class="opt"><input type="radio" name="q4" data-q="q4" value="b"> ข. ทิศตะวันออก</label>
+    <label class="opt"><input type="radio" name="q4" data-q="q4" value="c"> ค. ทิศใต้</label>
+    <label class="opt"><input type="radio" name="q4" data-q="q4" value="d"> ง. ทิศตะวันตก</label>
+  </div>
+</section>
+
+<section class="q" data-label="ข้อ 5">
+  <div class="q-head"><span class="q-no">5</span><p class="q-text">ข้อใดเป็นพิกัดในระบบขอบฟ้า <b>(เลือกได้มากกว่า 1 ข้อ)</b></p><span class="q-pts">1 คะแนน</span></div>
+  <div class="opts cols-2">
+    <label class="opt"><input type="checkbox" data-q="q5" value="a"> มุมเงย (Altitude)</label>
+    <label class="opt"><input type="checkbox" data-q="q5" value="b"> ไรต์แอสเซนชัน (RA)</label>
+    <label class="opt"><input type="checkbox" data-q="q5" value="c"> มุมทิศ (Azimuth)</label>
+    <label class="opt"><input type="checkbox" data-q="q5" value="d"> เดคลิเนชัน (Dec)</label>
+  </div>
+</section>
+
+<div class="ws-part">ตอนที่ 3 คำนวณ</div>
+
+<section class="q" data-label="ข้อ 6">
+  <div class="q-head"><span class="q-no">6</span><p class="q-text">นักเรียนที่จังหวัดชลบุรี (ละติจูดประมาณ 13.4° เหนือ) จะเห็นดาวเหนือมีมุมเงยประมาณกี่องศา</p><span class="q-pts">2 คะแนน</span></div>
+  <div class="inline"><input class="inp" type="number" step="0.1" inputmode="decimal" data-q="q6" placeholder="กรอกตัวเลข"><span class="unit">องศา</span></div>
+  <p class="hint">กรอกเฉพาะตัวเลข ทศนิยม 1 ตำแหน่ง</p>
+</section>
+
+<div class="ws-part">ตอนที่ 4 Simulation แผนที่ท้องฟ้า</div>
+
+<section class="q" data-label="ข้อ 7 (Simulation)">
+  <div class="q-head"><span class="q-no">7</span><p class="q-text">ดาวดวงหนึ่งอยู่สูงจากขอบฟ้าเป็น <b>1 ใน 3</b> ของระยะจากขอบฟ้าถึงจุดยอดฟ้า และอยู่ทาง<b>ทิศตะวันตกเฉียงใต้</b>พอดี
+    จงแตะ/ลากดาวบนแผนที่ท้องฟ้า หรือเลื่อนแถบปรับค่า ให้อยู่ในตำแหน่งที่ถูกต้อง</p><span class="q-pts">2 คะแนน</span></div>
+  <div class="sky-wrap">
+    <canvas id="sky" width="360" height="360" aria-label="แผนที่ท้องฟ้า: จุดกลางคือจุดยอดฟ้า ขอบวงกลมคือขอบฟ้า"></canvas>
+    <div>
+      <div class="readout" id="readout">ยังไม่ได้วางดาว</div>
+      <div class="slider"><label>มุมเงย (Altitude) <span id="altV">-</span></label><input type="range" id="alt" min="0" max="90" step="0.5" value="45"></div>
+      <div class="slider"><label>มุมทิศ (Azimuth) <span id="azV">-</span></label><input type="range" id="az" min="0" max="359" step="1" value="0"></div>
+      <p class="hint">แผนที่ท้องฟ้าแบบมองขึ้นฟ้า: ทิศเหนืออยู่ด้านบน ทิศตะวันออกอยู่ทางซ้าย · วงประบอกมุมเงย 30° และ 60°</p>
+    </div>
+  </div>
+</section>
+
+<div class="ws-part">ตอนที่ 5 อธิบาย (ครูตรวจ)</div>
+
+<section class="q" data-label="ข้อ 8 (อัตนัย)">
+  <div class="q-head"><span class="q-no">8</span><p class="q-text">อธิบายว่าทำไมผู้สังเกตที่อยู่ละติจูดต่างกัน จึงเห็นดาวเหนือมีมุมเงยต่างกัน</p><span class="q-pts">1 คะแนน</span></div>
+  <textarea class="inp" data-q="q8" maxlength="1500" placeholder="พิมพ์คำอธิบายของนักเรียน..."></textarea>
+</section>
+
+<script src="../assets/js/lms-sdk.js"></script>
+<script>
+(function () {
+  var cv = document.getElementById('sky'), ctx = cv.getContext('2d');
+  var altIn = document.getElementById('alt'), azIn = document.getElementById('az');
+  var star = null, enabled = true, dragging = false;
+  var SIZE = 360, R = 150, C = SIZE / 2;
+
+  function setupDPR() {
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = SIZE * dpr; cv.height = SIZE * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function toXY(alt, az) {
+    var r = R * (90 - alt) / 90, a = az * Math.PI / 180;
+    return { x: C - r * Math.sin(a), y: C - r * Math.cos(a) };
+  }
+  function fromXY(x, y) {
+    var dx = x - C, dy = y - C, r = Math.min(R, Math.hypot(dx, dy));
+    var az = Math.atan2(-dx, -dy) * 180 / Math.PI;
+    if (az < 0) az += 360;
+    return { alt: Math.round((90 - r / R * 90) * 2) / 2, az: Math.round(az) % 360 };
+  }
+  function draw() {
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    var g = ctx.createRadialGradient(C, C, 10, C, C, R);
+    g.addColorStop(0, '#1e293b'); g.addColorStop(1, '#0b1222');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(56,189,248,.8)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.setLineDash([4, 5]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(148,163,184,.4)';
+    [30, 60].forEach(function (a) { ctx.beginPath(); ctx.arc(C, C, R * (90 - a) / 90, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(C - R, C); ctx.lineTo(C + R, C); ctx.moveTo(C, C - R); ctx.lineTo(C, C + R); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '600 15px "Chakra Petch", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    [['N', 0], ['E', 90], ['S', 180], ['W', 270], ['NE', 45], ['SE', 135], ['SW', 225], ['NW', 315]].forEach(function (d) {
+      var p = toXY(-14, d[1]);
+      ctx.fillStyle = d[0].length === 1 ? '#e5e7eb' : 'rgba(148,163,184,.7)';
+      ctx.font = (d[0].length === 1 ? '700 16px' : '500 11px') + ' "Chakra Petch", sans-serif';
+      ctx.fillText(d[0], p.x, p.y);
+    });
+    ctx.fillStyle = 'rgba(148,163,184,.7)'; ctx.font = '11px sans-serif';
+    ctx.fillText('Zenith', C + 22, C - 8);
+    ctx.fillText('30°', C + 6, C - R * 60 / 90 + 10);
+    ctx.fillText('60°', C + 6, C - R * 30 / 90 + 10);
+    if (star) {
+      var p = toXY(star.alt, star.az);
+      var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 18);
+      glow.addColorStop(0, 'rgba(251,191,36,.9)'); glow.addColorStop(1, 'rgba(251,191,36,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FDE68A'; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function update(fromUser) {
+    if (star) {
+      altIn.value = star.alt; azIn.value = star.az;
+      document.getElementById('altV').textContent = star.alt + '°';
+      document.getElementById('azV').textContent = star.az + '°';
+      document.getElementById('readout').textContent = '★ มุมเงย ' + star.alt + '° · มุมทิศ ' + star.az + '°';
+    }
+    draw();
+    if (fromUser) LMS.changed();
+  }
+  function pointer(e) {
+    var r = cv.getBoundingClientRect();
+    return fromXY((e.clientX - r.left) * SIZE / r.width, (e.clientY - r.top) * SIZE / r.height);
+  }
+  cv.addEventListener('pointerdown', function (e) { if (!enabled) return; dragging = true; cv.setPointerCapture(e.pointerId); star = pointer(e); update(true); });
+  cv.addEventListener('pointermove', function (e) { if (dragging && enabled) { star = pointer(e); update(true); } });
+  cv.addEventListener('pointerup', function () { dragging = false; });
+  [altIn, azIn].forEach(function (inp) {
+    inp.addEventListener('input', function (e) {
+      e.stopPropagation(); // ไม่ให้ SDK เก็บค่า slider ตรง ๆ (ไม่มี data-q)
+      star = { alt: +altIn.value, az: +azIn.value };
+      update(true);
+    });
+  });
+
+  setupDPR(); draw();
+
+  // ลงทะเบียนคำถามแบบ Simulation กับ SDK
+  LMS.register('sim1', {
+    label: 'ข้อ 7 (Simulation)',
+    get: function () { return star ? { alt: star.alt, az: star.az } : null; },
+    set: function (v) { if (v && typeof v === 'object') { star = { alt: +v.alt, az: +v.az }; update(false); } },
+    disable: function () { enabled = false; altIn.disabled = true; azIn.disabled = true; }
+  });
+})();
+</script>
+</body>
+</html>

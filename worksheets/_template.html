@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ใบงาน 0 สำรวจความรู้เดิม (เทมเพลต)</title>
+<!-- ===========================================================================
+  เทมเพลตใบงาน — คัดลอกไฟล์นี้ไปสร้างใบงานใหม่
+  1) เปลี่ยนชื่อไฟล์ เช่น ws03-moon-phases.html แล้ววางในโฟลเดอร์ worksheets/
+  2) ทุกช่องคำตอบต้องมี data-q="ชื่อข้อ" (ห้ามซ้ำกัน ยกเว้น radio/checkbox ในข้อเดียวกัน)
+  3) ใส่เฉลยใน backend/AnswerKeys.gs ใต้รหัสใบงานเดียวกัน (เช่น ws03)
+  4) เพิ่มแถวในแท็บ 4_Assignments: รหัสใบงาน | บทเรียน | ชื่อใบงาน | ชื่อไฟล์ | คะแนนเต็ม | บังคับส่ง | กำหนดส่ง JSON
+  5) ทดสอบโดยเปิดไฟล์นี้ตรง ๆ ในเบราว์เซอร์ (โหมดพรีวิว) แล้วกด "ดูคำตอบ (JSON)"
+  * ห้ามใส่เฉลยไว้ในไฟล์ HTML เพราะนักเรียนเปิดดูซอร์สได้
+=========================================================================== -->
+<link rel="stylesheet" href="ws-base.css">
+<style>
+  /* CSS เฉพาะใบงานนี้ เขียนได้อิสระ ไม่กระทบใบงานอื่น */
+</style>
+</head>
+<body data-assignment="ws00">
+
+<div class="ws-intro">
+  <h2>🪐 ใบงาน 0 สำรวจความรู้เดิมก่อนออกเดินทาง</h2>
+  <p>ใบงานนี้รวมตัวอย่างคำถามทุกรูปแบบที่ระบบรองรับ</p>
+</div>
+
+<!-- แบบ ถูก/ผิด → AnswerKeys: { type:'truefalse', answer:'true' } -->
+<section class="q" data-label="ข้อ 1">
+  <div class="q-head"><span class="q-no">1</span><p class="q-text">ดวงอาทิตย์เป็นดาวฤกษ์</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="tf">
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="true"> ✔ ถูก</label>
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="false"> ✘ ผิด</label>
+  </div>
+</section>
+
+<!-- แบบเลือกตอบ → { type:'choice', answer:'c' } -->
+<section class="q" data-label="ข้อ 2">
+  <div class="q-head"><span class="q-no">2</span><p class="q-text">ดาวเคราะห์ดวงใดมีขนาดใหญ่ที่สุดในระบบสุริยะ</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="opts cols-2">
+    <label class="opt"><input type="radio" name="q2" data-q="q2" value="a"> ก. โลก</label>
+    <label class="opt"><input type="radio" name="q2" data-q="q2" value="b"> ข. ดาวเสาร์</label>
+    <label class="opt"><input type="radio" name="q2" data-q="q2" value="c"> ค. ดาวพฤหัสบดี</label>
+    <label class="opt"><input type="radio" name="q2" data-q="q2" value="d"> ง. ดาวเนปจูน</label>
+  </div>
+</section>
+
+<!-- แบบกรอกตัวเลข → { type:'number', answer:8, tolerance:0 } -->
+<section class="q" data-label="ข้อ 3">
+  <div class="q-head"><span class="q-no">3</span><p class="q-text">ระบบสุริยะมีดาวเคราะห์ทั้งหมดกี่ดวง</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="inline"><input class="inp" type="number" inputmode="numeric" data-q="q3"><span class="unit">ดวง</span></div>
+</section>
+
+<!-- แบบพิมพ์ตอบสั้น → { type:'text', accept:['ดวงจันทร์','moon'] } -->
+<section class="q" data-label="ข้อ 4">
+  <div class="q-head"><span class="q-no">4</span><p class="q-text">ดาวบริวารตามธรรมชาติของโลกคืออะไร</p><span class="q-pts">1 คะแนน</span></div>
+  <input class="inp" type="text" data-q="q4" maxlength="60">
+</section>
+
+<!-- แบบอัตนัย ครูตรวจ → { type:'manual', points:1 } -->
+<section class="q" data-label="ข้อ 5 (อัตนัย)">
+  <div class="q-head"><span class="q-no">5</span><p class="q-text">นักเรียนอยากรู้เรื่องอะไรเกี่ยวกับอวกาศมากที่สุด เพราะอะไร</p><span class="q-pts">1 คะแนน</span></div>
+  <textarea class="inp" data-q="q5" maxlength="1500"></textarea>
+</section>
+
+<!-- โหลด SDK กลาง (ต้องมีทุกใบงาน) -->
+<script src="../assets/js/lms-sdk.js"></script>
+<script>
+  // ถ้ามี Simulation ให้ใช้ LMS.register('ชื่อข้อ', { get, set, disable }) ดูตัวอย่างใน ws01-celestial-sphere.html
+</script>
+</body>
+</html>

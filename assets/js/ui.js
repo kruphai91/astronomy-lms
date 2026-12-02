@@ -1,0 +1,124 @@
+/**
+ * ui.js — ไอคอนอวกาศ + ตัวช่วยแสดงผล (toast, modal, วันที่ภาษาไทย)
+ */
+(function () {
+  'use strict';
+  var P = {
+    telescope: '<path d="M4 15l13-6.5M6.5 19l3-6.4M13 19l-3-6.4M3.2 12.6l2.6 5.2 3.1-1.6-2.6-5.2zM9 9.7l1.9 3.8 8.8-4.4-1.9-3.8z"/><circle cx="10" cy="12.6" r="1"/>',
+    planet: '<circle cx="12" cy="12" r="5.5"/><path d="M4.8 15.6C2.4 17.4 1.5 19 2.2 19.9c1.2 1.6 6.7-.6 12.2-4.9s8.6-9.3 7.4-10.9c-.6-.9-2.4-.5-4.9.9"/>',
+    rocket: '<path d="M12 2.5c3.5 2 5 5.8 4.6 10.3L14 15.5h-4l-2.6-2.7C7 8.3 8.5 4.5 12 2.5z"/><circle cx="12" cy="9" r="1.7"/><path d="M8 13l-3 2.2.8 3.3L9 16.4M16 13l3 2.2-.8 3.3L15 16.4M10.3 18.3c.3 1.5 1 2.5 1.7 3.2.7-.7 1.4-1.7 1.7-3.2"/>',
+    constellation: '<circle cx="5" cy="6" r="1.4"/><circle cx="11" cy="9" r="1.4"/><circle cx="18" cy="5" r="1.4"/><circle cx="16" cy="15" r="1.4"/><circle cx="7" cy="18" r="1.4"/><path d="M6.3 6.7l3.4 1.6M12.4 8.4l4.3-2.6M11.6 10.3l3.6 3.4M14.8 15.7l-6.4 1.8"/>',
+    star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 8.5l1.2 2.3 2.3 1.2-2.3 1.2L12 15.5l-1.2-2.3L8.5 12l2.3-1.2z"/>',
+    checkin: '<path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 006.5 23H20M8 7h8M8 11h6"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 21h7M9.5 17h5v4h-5z"/>',
+    home: '<path d="M3 11l9-7 9 7M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    alert: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+    send: '<path d="M21 3L10.5 13.5M21 3l-6.5 18-4-7.5-7.5-4z"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 017 0v3"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3"/>',
+    refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    moon: '<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+    comet: '<circle cx="16.5" cy="7.5" r="3"/><path d="M14.3 9.7L4 20M13 8L6 11M16 10.8l-3 7"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
+    download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>'
+  };
+
+  function icon(name, cls) {
+    return '<svg class="icon ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.star) + '</svg>';
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  var TZ = 'Asia/Bangkok';
+  function fmtDate(iso, withTime) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    if (isNaN(d)) return '-';
+    var o = { timeZone: TZ, day: 'numeric', month: 'short', year: '2-digit' };
+    if (withTime !== false) { o.hour = '2-digit'; o.minute = '2-digit'; }
+    return d.toLocaleString('th-TH', o) + (withTime !== false ? ' น.' : '');
+  }
+  function fmtTime(iso) {
+    if (!iso) return '-';
+    return new Date(iso).toLocaleTimeString('th-TH', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) + ' น.';
+  }
+  function relDue(iso) {
+    if (!iso) return 'ไม่มีกำหนดส่ง';
+    var diff = new Date(iso) - Date.now();
+    var abs = Math.abs(diff), mins = Math.round(abs / 60000), hrs = Math.round(abs / 3600000), days = Math.round(abs / 86400000);
+    var t = mins < 60 ? mins + ' นาที' : hrs < 36 ? hrs + ' ชั่วโมง' : days + ' วัน';
+    return diff >= 0 ? 'เหลือเวลาอีก ' + t : 'เลยกำหนดมา ' + t;
+  }
+
+  var STATE_TEXT = { done: 'ส่งแล้ว', late: 'ส่งช้า', todo: 'ยังไม่ส่ง', overdue: 'เลยกำหนด' };
+  function stateChip(state, extra) {
+    return '<span class="chip ' + state + '">' + STATE_TEXT[state] + '</span>' + (extra || '');
+  }
+
+  function toast(msg, type) {
+    var wrap = document.querySelector('.toast-wrap');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
+    var t = document.createElement('div');
+    t.className = 'toast ' + (type || '');
+    t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(function () { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; }, 2800);
+    setTimeout(function () { t.remove(); }, 3200);
+  }
+
+  /** modal({title, html, actions:[{label, cls, value}]}) → Promise(value) */
+  function modal(opt) {
+    return new Promise(function (resolve) {
+      var back = document.createElement('div');
+      back.className = 'modal-back';
+      var acts = (opt.actions || [{ label: 'ตกลง', cls: 'btn-primary', value: true }]).map(function (a, i) {
+        return '<button class="btn ' + (a.cls || '') + '" data-i="' + i + '">' + a.label + '</button>';
+      }).join('');
+      back.innerHTML = '<div class="modal" role="dialog" aria-modal="true">' +
+        (opt.title ? '<h2>' + opt.title + '</h2>' : '') + '<div>' + (opt.html || '') + '</div>' +
+        '<div class="modal-actions">' + acts + '</div></div>';
+      document.body.appendChild(back);
+      function close(v) { back.remove(); resolve(v); }
+      back.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-i]');
+        if (b) return close(opt.actions ? opt.actions[+b.dataset.i].value : true);
+        if (e.target === back && opt.dismissable !== false) close(null);
+      });
+      var first = back.querySelector('.btn-primary, .btn-gold') || back.querySelector('.btn');
+      if (first) first.focus();
+    });
+  }
+
+  function confirmBox(title, html, okLabel, okCls) {
+    return modal({
+      title: title, html: html,
+      actions: [{ label: 'ยกเลิก', cls: 'btn-ghost', value: false }, { label: okLabel || 'ยืนยัน', cls: okCls || 'btn-primary', value: true }]
+    });
+  }
+
+  function loadingHTML(text) {
+    return '<div class="splash"><div><div class="orbit"><i></i></div><p class="muted">' + esc(text || 'กำลังเชื่อมต่อสถานีอวกาศ...') + '</p></div></div>';
+  }
+
+  window.UI = {
+    icon: icon, esc: esc, fmtDate: fmtDate, fmtTime: fmtTime, relDue: relDue,
+    stateChip: stateChip, STATE_TEXT: STATE_TEXT, toast: toast, modal: modal, confirm: confirmBox, loadingHTML: loadingHTML
+  };
+})();

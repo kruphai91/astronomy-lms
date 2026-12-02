@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ใบงาน 2.1 ความสว่างและสีของดาวฤกษ์</title>
+<link rel="stylesheet" href="ws-base.css">
+<style>
+  .lab { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0 4px; }
+  .star-box { text-align: center; padding: 14px; border-radius: 14px; background: #050811; border: 1px solid var(--line); }
+  .star-box .dot { width: 90px; height: 90px; margin: 6px auto 10px; border-radius: 50%; transition: all .25s; }
+  .star-box input { width: 100%; accent-color: var(--gold); }
+  .ratio { text-align: center; font-family: 'Chakra Petch'; font-size: 1.1rem; color: var(--gold); margin-top: 10px; }
+  .match { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; display: inline-block; vertical-align: middle; margin-right: 8px; }
+  @media (max-width: 560px) { .lab { grid-template-columns: 1fr; } .match { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-assignment="ws02">
+
+<div class="ws-intro">
+  <h2>✨ ใบงาน 2.1 ความสว่าง โชติมาตร และสีของดาวฤกษ์</h2>
+  <p><b>จุดประสงค์:</b> เปรียบเทียบความสว่างของดาวจากโชติมาตร และอธิบายความสัมพันธ์ระหว่างสีกับอุณหภูมิผิวดาว</p>
+  <p>ทดลองกับ <b>ห้องทดลองโชติมาตร</b> ด้านล่างก่อนตอบคำถาม (ส่วนทดลองไม่คิดคะแนน)</p>
+</div>
+
+<div class="ws-part">ห้องทดลองโชติมาตร</div>
+<div class="q">
+  <div class="lab">
+    <div class="star-box"><b>ดาว A</b><div class="dot" id="dotA"></div><input type="range" id="mA" min="-2" max="6" step="0.5" value="1"><div>m = <span id="vA">1</span></div></div>
+    <div class="star-box"><b>ดาว B</b><div class="dot" id="dotB"></div><input type="range" id="mB" min="-2" max="6" step="0.5" value="6"><div>m = <span id="vB">6</span></div></div>
+  </div>
+  <div class="ratio" id="ratio"></div>
+  <p class="hint">สูตร: ดาวที่โชติมาตรน้อยกว่า Δm จะสว่างกว่า 2.512<sup>Δm</sup> เท่า</p>
+</div>
+
+<div class="ws-part">ตอนที่ 1 โชติมาตร</div>
+
+<section class="q" data-label="ข้อ 1">
+  <div class="q-head"><span class="q-no">1</span><p class="q-text">ดาวที่มีโชติมาตรปรากฏค่าใดสว่างที่สุด</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="opts cols-2">
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="a"> ก. +6.0</label>
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="b"> ข. +1.0</label>
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="c"> ค. 0.0</label>
+    <label class="opt"><input type="radio" name="q1" data-q="q1" value="d"> ง. -1.5</label>
+  </div>
+</section>
+
+<section class="q" data-label="ข้อ 2">
+  <div class="q-head"><span class="q-no">2</span><p class="q-text">ดาวสองดวงมีโชติมาตรต่างกัน 5 จะมีความสว่างต่างกันกี่เท่า</p><span class="q-pts">2 คะแนน</span></div>
+  <div class="inline"><input class="inp" type="number" inputmode="decimal" data-q="q2" placeholder="ตัวเลข"><span class="unit">เท่า</span></div>
+</section>
+
+<section class="q" data-label="ข้อ 3">
+  <div class="q-head"><span class="q-no">3</span><p class="q-text">ดาวที่มีโชติมาตรต่างกัน 1 จะสว่างต่างกันประมาณกี่เท่า (ทศนิยม 2 ตำแหน่ง)</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="inline"><input class="inp" type="number" step="0.01" inputmode="decimal" data-q="q3" placeholder="เช่น 1.23"><span class="unit">เท่า</span></div>
+</section>
+
+<div class="ws-part">ตอนที่ 2 สีและอุณหภูมิ</div>
+
+<section class="q" data-label="ข้อ 4">
+  <div class="q-head"><span class="q-no">4</span><p class="q-text">จับคู่สีของดาวกับประเภทสเปกตรัมให้ถูกต้อง</p><span class="q-pts">3 คะแนน</span></div>
+  <div class="match">
+    <span><i class="swatch" style="background:#9bb0ff;box-shadow:0 0 12px #9bb0ff"></i>ดาวสีน้ำเงิน</span>
+    <select class="inp" data-q="q4_blue"><option value="">— เลือก —</option><option value="o">O (ร้อนมาก &gt; 30,000 K)</option><option value="g">G (ประมาณ 5,800 K)</option><option value="m">M (ประมาณ 3,000 K)</option></select>
+    <span><i class="swatch" style="background:#fff4b0;box-shadow:0 0 12px #fff4b0"></i>ดาวสีเหลือง</span>
+    <select class="inp" data-q="q4_yellow"><option value="">— เลือก —</option><option value="o">O (ร้อนมาก &gt; 30,000 K)</option><option value="g">G (ประมาณ 5,800 K)</option><option value="m">M (ประมาณ 3,000 K)</option></select>
+    <span><i class="swatch" style="background:#ff8a65;box-shadow:0 0 12px #ff8a65"></i>ดาวสีแดง</span>
+    <select class="inp" data-q="q4_red"><option value="">— เลือก —</option><option value="o">O (ร้อนมาก &gt; 30,000 K)</option><option value="g">G (ประมาณ 5,800 K)</option><option value="m">M (ประมาณ 3,000 K)</option></select>
+  </div>
+</section>
+
+<section class="q" data-label="ข้อ 5">
+  <div class="q-head"><span class="q-no">5</span><p class="q-text">ดวงอาทิตย์เป็นดาวฤกษ์ที่มีสเปกตรัมประเภท G</p><span class="q-pts">1 คะแนน</span></div>
+  <div class="tf">
+    <label class="opt"><input type="radio" name="q5" data-q="q5" value="true"> ✔ ถูก</label>
+    <label class="opt"><input type="radio" name="q5" data-q="q5" value="false"> ✘ ผิด</label>
+  </div>
+</section>
+
+<section class="q" data-label="ข้อ 6">
+  <div class="q-head"><span class="q-no">6</span><p class="q-text">ดาวฤกษ์ที่สว่างที่สุดบนท้องฟ้ายามค่ำคืน (ไม่นับดวงจันทร์และดาวเคราะห์) ชื่อว่าดาวอะไร</p><span class="q-pts">1 คะแนน</span></div>
+  <input class="inp" type="text" data-q="q6" maxlength="60" placeholder="พิมพ์ชื่อดาว">
+</section>
+
+<section class="q" data-label="ข้อ 7 (อัตนัย)">
+  <div class="q-head"><span class="q-no">7</span><p class="q-text">อธิบายความสัมพันธ์ระหว่างสีของดาวฤกษ์กับอุณหภูมิผิว พร้อมยกตัวอย่างดาว 1 ดวง</p><span class="q-pts">1 คะแนน</span></div>
+  <textarea class="inp" data-q="q7" maxlength="1500" placeholder="พิมพ์คำอธิบาย..."></textarea>
+</section>
+
+<script src="../assets/js/lms-sdk.js"></script>
+<script>
+(function () {
+  var mA = document.getElementById('mA'), mB = document.getElementById('mB');
+  function glow(m) {
+    var b = Math.pow(2.512, -m); // ความสว่างสัมพัทธ์
+    var size = 14 + 70 * Math.min(1, Math.pow(b / Math.pow(2.512, 2), 0.25));
+    var a = Math.min(1, 0.25 + Math.pow(b, 0.3));
+    return 'width:' + size + 'px;height:' + size + 'px;margin-top:' + (6 + (90 - size) / 2) + 'px;margin-bottom:' + (10 + (90 - size) / 2) + 'px;' +
+      'background:radial-gradient(circle,rgba(255,255,255,' + a + '),rgba(253,230,138,' + (a * .6) + ') 40%,transparent 70%)';
+  }
+  function upd(e) {
+    if (e) e.stopPropagation();
+    var a = +mA.value, b = +mB.value, d = Math.abs(a - b);
+    document.getElementById('vA').textContent = a;
+    document.getElementById('vB').textContent = b;
+    document.getElementById('dotA').style.cssText = glow(a);
+    document.getElementById('dotB').style.cssText = glow(b);
+    document.getElementById('ratio').textContent = d === 0 ? 'สว่างเท่ากัน' :
+      'ดาว ' + (a < b ? 'A' : 'B') + ' สว่างกว่า ' + Math.pow(2.512, d).toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' เท่า (Δm = ' + d + ')';
+  }
+  mA.addEventListener('input', upd); mB.addEventListener('input', upd);
+  upd();
+})();
+</script>
+</body>
+</html>
