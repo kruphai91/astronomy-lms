@@ -243,12 +243,13 @@
               return head + cell(r.attendance.percent.toFixed(0) + '% <span class="small muted">' + r.attendance.attended + '/' + r.attendance.issued + '</span>') + cell(sent) +
                 r.cats.filter(function (c) { return c.weight; }).map(function (c) { return cell(c.active ? c.score : '<span class="muted">-</span>'); }).join('') +
                 (hasBonus ? cell(r.bonus ? '+' + r.bonus : '') : '') +
-                cell('<b>' + r.total + '</b>' + (r.max < 100 ? '<span class="small muted">/' + r.max + '</span>' : '') + (r.nearBoundary ? ' <span class="chip plain near" style="padding:1px 8px">4/9</span>' : '')) +
+                cell('<b>' + r.totalRounded + '</b>' + (r.max < 100 ? '<span class="small muted">/' + r.max + '</span>' : '') +
+                  (r.total !== r.totalRounded ? ' <small class="muted">(' + r.total + ')</small>' : '') + (r.nearBoundary ? ' <span class="chip plain near" style="padding:1px 8px">4/9</span>' : '')) +
                 traitCols.map(function (t) { var x = (r.traits || []).filter(function (y) { return y.id === t.id; })[0]; return cell(x && x.score !== null ? x.score : '-'); }).join('') + gradeCell;
             }
             return head + cell(r.attendance.attended + '/' + r.attendance.issued) + cell(sent.replace(/ <span class="small" style="color:var\(--over\)">.*<\/span>$/, '')) +
               '<td class="num" style="color:' + (r.missing ? 'var(--over)' : 'inherit') + '">' + r.missing + '</td>' +
-              cell(r.total + '/' + r.max) + cell(r.percent.toFixed(2)) + gradeCell;
+              cell(r.total + '/' + r.max) + cell('<b>' + r.percentRounded + '</b> <small class="muted">(' + r.percent.toFixed(2) + ')</small>') + gradeCell;
           }).join('') + '</tbody></table></div>';
       } catch (e) { if ($('#ovBody')) $('#ovBody').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
     }
@@ -266,11 +267,11 @@
       var wc = W ? rows[0].cats.filter(function (c) { return c.weight; }) : [];
       var head = ['เลขที่', 'เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'มาเรียน', 'คาบทั้งหมด']
         .concat(W ? ['เข้าเรียน (%)'].concat(wc.map(function (c) { return c.label + ' (' + c.weight + ')'; })).concat(['คะแนนพิเศษ']) : ['คะแนนเช็คชื่อ'])
-        .concat(['คะแนนรวม', 'คะแนนเต็ม', 'ร้อยละ', 'งานบังคับค้าง', 'เกรด']).concat(W ? ['ลงท้าย 4/9'] : []);
+        .concat(['คะแนนรวม', 'คะแนนรวม (ปัด)', 'คะแนนเต็ม', 'ร้อยละ', 'ร้อยละ (ปัด)', 'งานบังคับค้าง', 'เกรด']).concat(W ? ['ลงท้าย 4/9'] : []);
       var lines = [head].concat(rows.map(function (r) {
         return [r.no, r.id, r.name, r.room, r.attendance.attended, r.attendance.issued]
           .concat(W ? [r.attendance.percent].concat(r.cats.filter(function (c) { return c.weight; }).map(function (c) { return c.active ? c.score : ''; })).concat([r.bonus || '']) : [r.attendance.score])
-          .concat([r.total, r.max, r.percent, r.missing, r.grade]).concat(W ? [r.nearBoundary ? 'ใช่' : ''] : []);
+          .concat([r.total, r.totalRounded, r.max, r.percent, r.percentRounded, r.missing, r.grade]).concat(W ? [r.nearBoundary ? 'ใช่' : ''] : []);
       })).map(function (a) { return a.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); });
       var blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
       var a = document.createElement('a');
@@ -426,7 +427,7 @@
       list.map(function (a, i) {
         var dues = Object.keys(a.due || {}).map(function (k) { return '<div class="small"><b>' + esc(k === 'default' ? 'ทุกห้อง' : k) + '</b> ' + esc(a.due[k]) + '</div>'; }).join('') || '<span class="muted small">ทุกห้อง ไม่มีกำหนด</span>';
         return '<tr><td class="mono">' + esc(a.id) + '</td><td class="small">' + esc(catName(a.cat)) + '</td><td>' + esc(a.lesson) + '</td><td>' + esc(a.title) + (a.complete ? ' <span class="chip done">คะแนนส่งงาน</span>' : a.manual ? ' <span class="chip review">มีอัตนัย</span>' : '') + '</td>' +
-          '<td class="small muted">' + (a.offline ? '<span class="chip plain todo">คะแนนนอกระบบ</span>' : esc(a.file)) + '</td><td class="num">' + a.full + '</td><td>' + (a.required ? '<span class="badge-req">บังคับ</span>' : '-') + '</td><td>' + dues + '</td>' +
+          '<td class="small muted">' + (a.offline ? '<span class="chip plain todo">คะแนนนอกระบบ</span>' : esc(a.file)) + '</td><td class="num">' + a.full + (a.keyTotal && a.keyTotal !== a.full && !a.complete ? '<br><small class="muted">แปลงจาก ' + a.keyTotal + '</small>' : '') + '</td><td>' + (a.required ? '<span class="badge-req">บังคับ</span>' : '-') + '</td><td>' + dues + '</td>' +
           '<td><button class="btn btn-sm" data-edit="' + i + '">' + icon('edit') + ' แก้ไข</button></td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<p class="small muted" style="margin-top:10px">เฉลยของแต่ละใบงานอยู่ในไฟล์ AnswerKeys.gs ฝั่ง Apps Script · ไฟล์ HTML อยู่ในโฟลเดอร์ worksheets/</p></div>' +
@@ -459,7 +460,7 @@
       '<datalist id="lessonList">' + allLessons.map(function (l) { return '<option value="' + esc(l) + '">'; }).join('') + '</datalist></label>' +
       '<label class="field"><span>ชื่อใบงาน</span><input class="input" id="fTitle" value="' + esc(a.title) + '"></label>' +
       '<label class="field"><span>ชื่อไฟล์ HTML <small class="muted">(เว้นว่าง = คะแนนนอกระบบ เช่น สอบ)</small></span><input class="input" id="fFile" value="' + esc(a.file) + '" placeholder="ws03-solar-system.html"></label>' +
-      '<label class="field"><span>คะแนนเต็ม</span><input class="input" type="number" min="0" id="fFull" value="' + esc(a.full) + '"></label>' +
+      '<label class="field"><span>คะแนนเต็ม' + (a.keyTotal ? ' <small class="muted">(เฉลยคิดเต็ม ' + a.keyTotal + ' · ตั้งต่างได้ ระบบแปลงให้)</small>' : '') + '</span><input class="input" type="number" min="0" step="any" id="fFull" value="' + esc(a.full) + '"></label>' +
       '<label class="field switch"><input type="checkbox" id="fReq"' + (a.required ? ' checked' : '') + '><span style="margin:0">บังคับส่ง (ค้าง = ติด ร)</span></label>' +
       '<label class="field switch"><input type="checkbox" id="fComplete"' + (a.complete ? ' checked' : '') + '><span style="margin:0">ให้คะแนนเต็มเมื่อส่ง (ไม่คิดถูก-ผิด)</span></label></div>' +
       '<p class="small muted" style="margin-top:-4px">ติ๊ก "ให้คะแนนเต็มเมื่อส่ง" = ใครส่งได้คะแนนเต็มทันที รวมคนที่ส่งไปแล้ว · ครูยังดูคำตอบถูก-ผิดได้ในแท็บตรวจงาน และแก้คะแนนรายคนได้ · เหมาะกับแบบทดสอบก่อนเรียน</p>' +
@@ -542,12 +543,20 @@
         '<li>คลิกในกล่องด้านล่าง แล้วกด Ctrl+V · วางทีละห้องหรือทุกห้องพร้อมกันก็ได้</li>' +
         '<li>กด "ตรวจสอบ" ดูตัวอย่างก่อน แล้วจึงกด "ยืนยันนำเข้า"</li></ol>' +
       '<textarea class="input" id="impText" rows="8" placeholder="10001&#9;นายพินิจ ...&#9;8&#10;10002&#9;นางสาว ...&#9;9.5" style="font-family:var(--font-mono,monospace);font-size:.9rem"></textarea>' +
+      '<div class="row" style="flex-wrap:wrap;gap:10px;margin-top:10px"><label class="row small">คะแนนเต็มในชีตเก่า <input class="input" type="number" min="0" step="any" id="impSrc" value="' + esc(a.keyTotal && !a.complete ? a.keyTotal : a.full) + '" style="width:90px;min-height:36px"></label>' +
+        '<span class="small muted" id="impSrcNote"></span></div>' +
       '<div class="row" style="flex-wrap:wrap;gap:14px;margin-top:10px"><span class="small muted">ถ้านักเรียนมีคะแนนใบงานนี้อยู่แล้ว:</span>' +
         '<label class="row small"><input type="radio" name="impMode" value="skip" checked> ข้าม (เก็บคะแนนเดิมในระบบ)</label>' +
         '<label class="row small"><input type="radio" name="impMode" value="overwrite"> เขียนทับด้วยคะแนนที่วาง</label>' +
         '<span class="spacer"></span><button class="btn btn-sm btn-ghost" id="impClose">ปิด</button><button class="btn btn-sm btn-primary" id="impCheck">' + icon('check') + ' ตรวจสอบ</button></div>' +
       '<div id="impPreview"></div></div>';
     $('#impText').focus();
+    var srcNote = function () {
+      var v = +$('#impSrc').value;
+      $('#impSrcNote').innerHTML = v && v !== +a.full ? 'ระบบแปลงเป็นเต็ม ' + esc(a.full) + ' ให้ (เช่น ได้ ' + v + ' → ' + a.full + ' · ได้ ' + (v / 2) + ' → ' + (Math.round(a.full / 2 * 100) / 100) + ')' : 'เต็มเท่ากับในระบบ ไม่ต้องแปลง';
+    };
+    $('#impSrc').oninput = srcNote; srcNote();
+    function srcFull() { return +$('#impSrc').value || a.full; }
     $('#impClose').onclick = function () { box.innerHTML = ''; };
     function lines() {
       return $('#impText').value.split(/\r?\n/).map(function (l) {
@@ -560,7 +569,8 @@
       return '<div class="tbl-wrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th>ห้อง</th><th>เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ</th>' + (withOld ? '<th class="num">เดิม</th>' : '') + '<th class="num">คะแนน</th></tr></thead><tbody>' +
         list.map(function (x) {
           return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.no) + '</td><td>' + esc(x.id) + '</td><td>' + esc(x.name) + '</td>' +
-            (withOld ? '<td class="num muted">' + esc(x.old) + '</td>' : '') + '<td class="num"><b style="color:var(--gold)">' + esc(x.score) + '</b></td></tr>';
+            (withOld ? '<td class="num muted">' + esc(x.old) + '</td>' : '') + '<td class="num"><b style="color:var(--gold)">' + esc(x.score) + '</b>' +
+            (x.raw !== undefined && +x.raw !== +x.score ? ' <small class="muted">(จาก ' + esc(x.raw) + ')</small>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     function warn(title, items) {
@@ -592,7 +602,7 @@
       if (n) $('#impGo').onclick = async function () {
         busy(this, true, 'กำลังนำเข้า...');
         try {
-          var done = await API.call('importScores', { assignmentId: asgId, lines: lines(), mode: mode() });
+          var done = await API.call('importScores', { assignmentId: asgId, lines: lines(), mode: mode(), srcFull: srcFull() });
           UI.toast('นำเข้าคะแนนแล้ว ' + (done.add.length + done.update.length) + ' คน', 'ok');
           show(done);
           if (reload) reload();
@@ -603,7 +613,7 @@
       var ls = lines();
       if (!ls.length) return UI.toast('วางข้อมูลคะแนนก่อน', 'err');
       busy(this, true, 'กำลังตรวจ...');
-      try { show(await API.call('importScores', { assignmentId: asgId, lines: ls, mode: mode(), dryRun: true })); }
+      try { show(await API.call('importScores', { assignmentId: asgId, lines: ls, mode: mode(), srcFull: srcFull(), dryRun: true })); }
       catch (e) { UI.toast(e.message, 'err'); }
       busy(this, false);
     };
@@ -707,18 +717,32 @@
       '<p class="small muted">ส่งเมื่อ ' + UI.fmtDate(s.submittedAt) + ' · ' + esc(s.status) + (s.note ? ' · ' + esc(s.note) : '') + '</p></div>' +
       '<div class="row"><button class="btn btn-sm" id="gPrev">‹</button><button class="btn btn-sm" id="gNext">›</button></div></div>' +
       '<div style="margin:12px 0">' + qs + extra + '</div>' +
-      '<div class="ws-toolbar" style="position:sticky;bottom:12px"><span>' + (d.assignment.complete ? 'คะแนนส่งงาน <b>' + d.assignment.full + '</b> <span class="small muted">(ถูก-ผิด ' + s.auto + ')</span>' : 'อัตโนมัติ <b>' + s.auto + '</b>') + '</span>' +
-      '<label class="row">คะแนนรวมที่ให้ <input class="input" type="number" step="0.5" min="0" max="' + d.assignment.full + '" id="gScore" style="width:100px;min-height:40px" value="' + (s.teacher !== null ? s.teacher : (s.final !== undefined ? s.final : s.auto)) + '"> / ' + d.assignment.full + '</label>' +
+      (function () {
+        var A = d.assignment, sc = A.complete ? 1 : (A.scale || 1), kt = A.keyTotal || A.full;
+        var raw = sc !== 1;   // แปลงคะแนน: ครูกรอกตามเฉลย (เช่น /19) ระบบแปลงเป็นเต็มที่ตั้ง (เช่น /10)
+        var cur = s.teacher !== null ? (raw ? Math.round(s.teacher / sc * 100) / 100 : s.teacher) : (raw ? s.auto : (s.final !== undefined ? s.final : s.auto));
+        return '<div class="ws-toolbar" style="position:sticky;bottom:12px"><span>' + (A.complete ? 'คะแนนส่งงาน <b>' + A.full + '</b> <span class="small muted">(ถูก-ผิด ' + s.auto + ')</span>' :
+            'อัตโนมัติ <b>' + s.auto + '</b>' + (raw ? '/' + kt : '')) + '</span>' +
+          '<label class="row">' + (raw ? 'คะแนนตามเฉลย' : 'คะแนนรวมที่ให้') + ' <input class="input" type="number" step="0.5" min="0" max="' + (raw ? kt : A.full) + '" id="gScore" data-raw="' + (raw ? 1 : '') + '" data-sc="' + sc + '" style="width:100px;min-height:40px" value="' + cur + '"> / ' + (raw ? kt : A.full) +
+          (raw ? ' <span class="small" id="gConv" style="color:var(--gold)"></span>' : '') + '</label>';
+      })() +
       '<span class="spacer"></span><button class="btn btn-sm btn-danger" id="gReopen">ให้ส่งใหม่</button><button class="btn btn-gold" id="gSave">' + icon('check') + ' บันทึก & ถัดไป</button></div>';
     $('#gPrev').onclick = function () { if (G.idx > 0) { G.idx--; drawList(); drawDetail(); } };
     $('#gNext').onclick = function () { if (G.idx < rows.length - 1) { G.idx++; drawList(); drawDetail(); } };
     $('#gScore').focus(); $('#gScore').select();
+    var conv = function () {
+      var el = $('#gScore');
+      if (!el.dataset.raw || !$('#gConv')) return;
+      $('#gConv').textContent = el.value === '' ? '' : '→ ' + (Math.round(+el.value * +el.dataset.sc * 100) / 100) + ' / ' + d.assignment.full;
+    };
+    $('#gScore').oninput = conv; conv();
     $('#gScore').onkeydown = function (e) { if (e.key === 'Enter') $('#gSave').click(); };
     $('#gSave').onclick = async function () {
       var val = $('#gScore').value;
       busy(this, true, 'บันทึก...');
       try {
-        var r = await API.call('setScore', { assignmentId: d.assignment.id, studentId: s.id, score: val });
+        var r = await API.call('setScore', $('#gScore').dataset.raw && val !== '' ?
+          { assignmentId: d.assignment.id, studentId: s.id, raw: val } : { assignmentId: d.assignment.id, studentId: s.id, score: val });
         s.teacher = r.teacher;
         UI.toast('บันทึกคะแนน ' + s.name + ' แล้ว', 'ok');
         var next = rows.findIndex(function (x, i) { return i > G.idx && x.submitted && x.teacher === null; });

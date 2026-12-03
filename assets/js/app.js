@@ -622,7 +622,9 @@
     }
     function rowOf(it) {
       return '<tr><td>' + esc(it.title) + (it.required ? ' <span class="badge-req">บังคับ</span>' : '') + '<br>' + chipOf(it) + '</td>' +
-        '<td class="num">' + (it.score === null ? '-' : it.score) + '</td><td class="num">' + it.full + '</td></tr>';
+        '<td class="num">' + (it.score === null ? '-' : it.score) +
+          (it.rawFull && it.rawScore !== undefined ? '<br><small class="muted">(' + it.rawScore + '/' + it.rawFull + ')</small>' : '') +
+        '</td><td class="num">' + it.full + '</td></tr>';
     }
     var detail;
     if (W) {
@@ -657,8 +659,9 @@
       '<div class="card card-glow"><div class="grade-wrap">' +
       '<div class="grade-box"><div class="grade-ring" style="--p:' + Math.min(100, rep.percent) + '"></div>' +
       '<div class="grade-center"><div><div class="muted small">เกรดสุทธิ</div><div class="grade-value' + (isR ? ' r' : '') + '">' + esc(rep.grade) + '</div>' +
-      '<div class="mono" style="color:var(--nebula)">' + rep.percent.toFixed(2) + '%</div></div></div></div>' +
-      '<div><h2>คะแนนสะสม ' + rep.total + ' / ' + rep.max + '</h2>' +
+      '<div class="mono" style="color:var(--nebula)">' + (rep.percentRounded !== undefined ? rep.percentRounded : rep.percent.toFixed(2)) + '%</div></div></div></div>' +
+      '<div><h2>คะแนนสะสม ' + (rep.totalRounded !== undefined ? rep.totalRounded : rep.total) + ' / ' + rep.max +
+        (rep.totalRounded !== undefined && rep.total !== rep.totalRounded ? ' <small class="muted" style="font-size:.6em">(' + rep.total + ' ปัด .5 ขึ้น)</small>' : '') + '</h2>' +
       (W && rep.max < 100 ? '<p class="small" style="color:var(--gold)">คิดจากส่วนที่มีคะแนนแล้ว ' + rep.max + ' จาก 100 คะแนน · ส่วนที่ยังไม่ประกาศ (เช่น สอบ) ยังไม่นำมาคิด</p>' : '') +
       '<p class="muted small">เกณฑ์: 80↑=4 · 75=3.5 · 70=3 · 65=2.5 · 60=2 · 55=1.5 · 50=1 · ต่ำกว่า 50=0</p>' +
       '<div class="grid grid-2"><div class="tile" style="padding:14px"><small>' + (W ? 'การเข้าเรียน' : 'เช็คชื่อ') + '</small><b>' +
@@ -669,7 +672,8 @@
       '<table class="score-table"><thead><tr><th>รายการ</th><th class="num">ได้</th><th class="num">เต็ม</th></tr></thead><tbody>' +
       detail + '</tbody>' + (W ? '' : '<tfoot><tr><td>รวม</td><td class="num">' + rep.total + '</td><td class="num">' + rep.max + '</td></tr></tfoot>') + '</table>' +
       '<p class="small muted" style="margin-top:10px">ใบงานที่ยังไม่ส่งนับเป็น 0 คะแนน · คะแนนงานที่ "รอครูตรวจ" อาจเปลี่ยนแปลง' +
-        (W ? ' · คะแนนแต่ละหมวดย่อ/ขยายตามสัดส่วน (เช่น ได้ 8 จาก 10 ในหมวด 30 คะแนน = 24)' : '') + '</p></div>' +
+        (W ? ' · คะแนนแต่ละหมวดย่อ/ขยายตามสัดส่วน (เช่น ได้ 8 จาก 10 ในหมวด 30 คะแนน = 24)' : '') +
+        ' · ตัวเลขในวงเล็บ = คะแนนตามจำนวนข้อจริง · คะแนนรวมปัดเศษ .5 ขึ้นครั้งเดียวก่อนตัดเกรด</p></div>' +
       '</div>';
   }
 
