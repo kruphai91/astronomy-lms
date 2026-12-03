@@ -147,6 +147,7 @@ var ADMIN_ACTIONS = {
   resetLine: admResetLine_,
   classReport: admClassReport_,
   saveTerm: admSaveTerm_,
+  importScores: admImportScores_,
   promote: admPromote_,
   rebuild: function () { return rebuildMasterScores(); }
 };
@@ -824,6 +825,92 @@ function admSetScore_(p) {
     sh_(SHEET.SUB).getRange(sub.row, C.SUB.TEACHER + 1).setValue(score);
     SpreadsheetApp.flush();
     return { studentId: id, teacher: score === '' ? null : score };
+  });
+}
+
+/**
+ * นำเข้าคะแนนเดิม (จากชีตเก่า) เข้า 5_Submissions เป็น "คะแนนครูตรวจ"
+ * p.lines = แถวที่ครูคัดลอกจากชีต [[ช่อง1, ช่อง2, ...], ...]
+ *   ระบบหาเลขประจำตัวเอง (ช่องแรกที่ตรงกับรายชื่อใน 1_Students) และใช้ตัวเลขช่องสุดท้ายหลังเลขประจำตัวเป็นคะแนน
+ * p.mode = 'skip' (มีคะแนนอยู่แล้ว → ข้าม) | 'overwrite' (เขียนทับคะแนนครูตรวจ)
+ * p.dryRun = true → ตรวจอย่างเดียว ยังไม่บันทึก
+ */
+function admImportScores_(p) {
+  var a = findAssignment_(p.assignmentId);
+  var lines = Array.isArray(p.lines) ? p.lines : [];
+  if (!lines.length) throw err_('BAD_INPUT', 'ยังไม่ได้วางข้อมูลคะแนน');
+  if (lines.length > 3000) throw err_('BAD_INPUT', 'วางได้ครั้งละไม่เกิน 3,000 แถว');
+  var overwrite = p.mode === 'overwrite';
+  var studs = {};
+  students_().forEach(function (s) { studs[s.id] = s; });
+  var normId = function (v) { return str_(v).replace(/\s+/g, '').replace(/\.0+$/, ''); };
+  var parsed = {}, order = [], unknown = [], invalid = [], noScore = [], dup = [], ignored = 0;
+  lines.forEach(function (cells) {
+    cells = (Array.isArray(cells) ? cells : [cells]).map(str_);
+    var at = -1;
+    for (var i = 0; i < cells.length; i++) if (studs[normId(cells[i])]) { at = i; break; }
+    if (at < 0) {
+      var maybe = cells.filter(function (c) { return /^\d{4,}$/.test(normId(c)); })[0];
+      if (maybe) unknown.push(normId(maybe)); else ignored++;
+      return;
+    }
+    var id = normId(cells[at]), raw = '', score = null;
+    for (var j = cells.length - 1; j > at; j--) {
+      var c = cells[j].replace(',', '.');
+      if (c !== '' && !isNaN(Number(c))) { raw = cells[j]; score = Number(c); break; }
+    }
+    var s = studs[id];
+    if (score === null) { noScore.push({ id: id, name: s.name, room: s.room }); return; }
+    if (score < 0 || score > a.full) { invalid.push({ id: id, name: s.name, room: s.room, raw: raw, reason: 'ต้องอยู่ระหว่าง 0 - ' + a.full }); return; }
+    if (parsed[id]) dup.push(id); else order.push(id);
+    parsed[id] = round2_(score);
+  });
+
+  function plan() {
+    var existing = {};
+    rows_(SHEET.SUB).forEach(function (r, i) {
+      if (str_(r[C.SUB.ASG]) === a.id) existing[str_(r[C.SUB.ID])] = subObj_(r, i + 2);
+    });
+    var add = [], update = [], keep = [];
+    order.forEach(function (id) {
+      var s = studs[id], ex = existing[id];
+      var item = { id: id, name: s.name, room: s.room, no: s.no, score: parsed[id] };
+      if (!ex) add.push(item);
+      else {
+        item.old = ex.teacher !== null ? ex.teacher : ex.auto;
+        item.row = ex.row;
+        if (overwrite && item.old !== item.score) update.push(item); else keep.push(item);
+      }
+    });
+    return { add: add, update: update, keep: keep };
+  }
+  var out = function (pl, done) {
+    var strip = function (l) { return l.map(function (x) { return { id: x.id, name: x.name, room: x.room, no: x.no, score: x.score, old: x.old }; }); };
+    return {
+      done: !!done, assignment: { id: a.id, title: a.title, full: a.full },
+      add: strip(pl.add), update: strip(pl.update), keep: strip(pl.keep),
+      unknown: unknown, invalid: invalid, noScore: noScore, dup: dup, ignored: ignored
+    };
+  };
+  if (p.dryRun) return out(plan());
+
+  return withLock_(function () {
+    var pl = plan();   // ตรวจซ้ำภายใต้ล็อก (กันนักเรียนส่งงานพร้อมกัน)
+    var sh = sh_(SHEET.SUB), now = new Date();
+    var note = 'นำเข้าคะแนนเดิม ' + fmtLocal_(now).substring(0, 10);
+    if (pl.add.length) {
+      var rows = pl.add.map(function (x) { return [now, a.id, x.id, x.room, '{}', '', x.score, STATUS.ON_TIME, note]; });
+      sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    }
+    if (pl.update.length) {
+      var last = sh.getLastRow();
+      var col = sh.getRange(2, C.SUB.TEACHER + 1, last - 1, 1);
+      var v = col.getValues();
+      pl.update.forEach(function (x) { v[x.row - 2][0] = x.score; });
+      col.setValues(v);
+    }
+    SpreadsheetApp.flush();
+    return out(pl, true);
   });
 }
 

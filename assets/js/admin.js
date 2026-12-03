@@ -439,11 +439,18 @@
     pane.innerHTML = '<div class="card"><div class="form-grid"><label class="field"><span>ใบงาน</span><select class="input" id="gAsg">' +
       tl.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === G.asg ? ' selected' : '') + '>' + esc(a.id + ' · ' + a.title) + (a.manual ? ' (มีอัตนัย)' : '') + '</option>'; }).join('') +
       '</select></label><label class="field"><span>ห้อง</span>' + roomSelect('gRoom', G.room) + '</label>' +
-      '<label class="field switch"><input type="checkbox" id="gOnly" checked><span style="margin:0">แสดงเฉพาะที่ส่งแล้ว / มีฉบับร่าง</span></label></div></div>' +
+      '<label class="field switch"><input type="checkbox" id="gOnly" checked><span style="margin:0">แสดงเฉพาะที่ส่งแล้ว / มีฉบับร่าง</span></label></div>' +
+      '<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn btn-sm" id="gImportBtn">' + icon('download') + ' นำเข้าคะแนนเดิม</button></div></div>' +
+      '<div id="impCard"></div>' +
       '<div class="grade-layout" style="margin-top:16px"><div class="card" id="gList"></div><div class="card" id="gDetail"><div class="empty">' + icon('edit') + '<p>เลือกนักเรียนเพื่อตรวจ</p></div></div></div>';
     $('#gAsg').onchange = function () { G.asg = this.value; G.idx = -1; load(); };
     $('#gRoom').onchange = function () { G.room = this.value; S.room = this.value; G.idx = -1; load(); };
     $('#gOnly').onchange = drawList;
+    $('#gImportBtn').onclick = function () {
+      if ($('#impCard').innerHTML) { $('#impCard').innerHTML = ''; return; }
+      if (!G.asg) return UI.toast('ยังไม่มีใบงานในรายวิชานี้', 'err');
+      importPanel(G.asg, load);
+    };
     async function load() {
       $('#gList').innerHTML = UI.loadingHTML('กำลังโหลดงานที่ส่ง...');
       if (!G.asg) { if ($('#gList')) $('#gList').innerHTML = '<p class="muted">ยังไม่มีใบงานในรายวิชานี้</p>'; return; }
@@ -451,6 +458,84 @@
       catch (e) { $('#gList').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
     }
     load();
+  }
+
+  /* ---------- นำเข้าคะแนนเดิม (คัดลอกจากชีตเก่า → วาง → ตรวจ → ยืนยัน) ---------- */
+  function importPanel(asgId, reload) {
+    var a = S.init.assignments.filter(function (x) { return x.id === asgId; })[0] || { id: asgId, title: asgId, full: '' };
+    var box = $('#impCard');
+    box.innerHTML = '<div class="card" style="margin-top:16px;border-color:rgba(251,191,36,.45)">' +
+      '<div class="card-title">' + icon('download') + '<h3>นำเข้าคะแนนเดิม · ' + esc(a.id + ' ' + a.title) + ' (เต็ม ' + esc(a.full) + ')</h3></div>' +
+      '<ol class="small muted" style="margin:0 0 10px 18px;line-height:1.8">' +
+        '<li>เปิดชีตเก่า ลากคลุมตั้งแต่คอลัมน์ <b>เลขประจำตัว</b> ไปจนถึงคอลัมน์ <b>คะแนน</b> (มีชื่อ/เลขที่ติดมาด้วยได้ · คะแนนต้องเป็นคอลัมน์ขวาสุด) แล้วกด Ctrl+C</li>' +
+        '<li>คลิกในกล่องด้านล่าง แล้วกด Ctrl+V · วางทีละห้องหรือทุกห้องพร้อมกันก็ได้</li>' +
+        '<li>กด "ตรวจสอบ" ดูตัวอย่างก่อน แล้วจึงกด "ยืนยันนำเข้า"</li></ol>' +
+      '<textarea class="input" id="impText" rows="8" placeholder="10001&#9;นายพินิจ ...&#9;8&#10;10002&#9;นางสาว ...&#9;9.5" style="font-family:var(--font-mono,monospace);font-size:.9rem"></textarea>' +
+      '<div class="row" style="flex-wrap:wrap;gap:14px;margin-top:10px"><span class="small muted">ถ้านักเรียนมีคะแนนใบงานนี้อยู่แล้ว:</span>' +
+        '<label class="row small"><input type="radio" name="impMode" value="skip" checked> ข้าม (เก็บคะแนนเดิมในระบบ)</label>' +
+        '<label class="row small"><input type="radio" name="impMode" value="overwrite"> เขียนทับด้วยคะแนนที่วาง</label>' +
+        '<span class="spacer"></span><button class="btn btn-sm btn-ghost" id="impClose">ปิด</button><button class="btn btn-sm btn-primary" id="impCheck">' + icon('check') + ' ตรวจสอบ</button></div>' +
+      '<div id="impPreview"></div></div>';
+    $('#impText').focus();
+    $('#impClose').onclick = function () { box.innerHTML = ''; };
+    function lines() {
+      return $('#impText').value.split(/\r?\n/).map(function (l) {
+        return l.indexOf('\t') >= 0 ? l.split('\t') : l.split(/\s*,\s*|\s+/);
+      }).filter(function (c) { return c.join('').trim(); });
+    }
+    function mode() { return $('input[name=impMode]:checked').value; }
+    function tbl(list, withOld) {
+      if (!list.length) return '';
+      return '<div class="tbl-wrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th>ห้อง</th><th>เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ</th>' + (withOld ? '<th class="num">เดิม</th>' : '') + '<th class="num">คะแนน</th></tr></thead><tbody>' +
+        list.map(function (x) {
+          return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.no) + '</td><td>' + esc(x.id) + '</td><td>' + esc(x.name) + '</td>' +
+            (withOld ? '<td class="num muted">' + esc(x.old) + '</td>' : '') + '<td class="num"><b style="color:var(--gold)">' + esc(x.score) + '</b></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    function warn(title, items) {
+      return items.length ? '<div class="alert warn" style="margin-top:10px">' + icon('alert') + '<div><b>' + title + ' (' + items.length + ')</b><br><span class="small">' + items.map(esc).join(' · ') + '</span></div></div>' : '';
+    }
+    function show(r) {
+      var n = r.add.length + r.update.length;
+      var sum = '<div class="row" style="flex-wrap:wrap;gap:8px;margin:14px 0 6px">' +
+        '<span class="chip done">เพิ่มใหม่ ' + r.add.length + ' คน</span>' +
+        (r.update.length ? '<span class="chip review">เขียนทับ ' + r.update.length + ' คน</span>' : '') +
+        (r.keep.length ? '<span class="chip todo">มีคะแนนอยู่แล้ว (ข้าม) ' + r.keep.length + ' คน</span>' : '') +
+        (r.ignored ? '<span class="small muted">ข้ามบรรทัดหัวตาราง/ว่าง ' + r.ignored + ' บรรทัด</span>' : '') + '</div>';
+      var warns = warn('ไม่พบเลขประจำตัวในรายชื่อนักเรียน', r.unknown) +
+        warn('คะแนนไม่ถูกต้อง (ไม่นำเข้า)', r.invalid.map(function (x) { return x.id + ' ' + x.name + ' = ' + x.raw + ' (' + x.reason + ')'; })) +
+        warn('ไม่มีคะแนน เช่น ช่องว่าง/ขาดส่ง (ไม่นำเข้า)', r.noScore.map(function (x) { return x.id + ' ' + x.name; })) +
+        warn('เลขประจำตัวซ้ำ (ใช้คะแนนบรรทัดล่างสุด)', r.dup);
+      if (r.done) {
+        $('#impPreview').innerHTML = '<div class="alert ok" style="margin-top:14px">' + icon('check') + '<div>นำเข้าแล้ว: เพิ่มใหม่ ' + r.add.length + ' คน' + (r.update.length ? ' · เขียนทับ ' + r.update.length + ' คน' : '') + ' · คะแนนขึ้นในผลการเรียนของนักเรียนทันที</div></div>' + warns;
+        $('#impText').value = '';
+        return;
+      }
+      $('#impPreview').innerHTML = sum + warns +
+        (r.add.length ? '<h4 style="margin:14px 0 6px">จะเพิ่มใหม่</h4>' + tbl(r.add) : '') +
+        (r.update.length ? '<h4 style="margin:14px 0 6px">จะเขียนทับ</h4>' + tbl(r.update, true) : '') +
+        (r.keep.length ? '<details style="margin-top:10px"><summary class="small muted">มีคะแนนอยู่แล้ว ไม่แตะ (' + r.keep.length + ')</summary>' + tbl(r.keep, true) + '</details>' : '') +
+        '<div class="row" style="justify-content:flex-end;margin-top:14px">' + (n ?
+          '<button class="btn btn-gold" id="impGo">' + icon('save') + ' ยืนยันนำเข้า ' + n + ' คน</button>' :
+          '<span class="muted small">ไม่มีคะแนนที่จะนำเข้า</span>') + '</div>';
+      if (n) $('#impGo').onclick = async function () {
+        busy(this, true, 'กำลังนำเข้า...');
+        try {
+          var done = await API.call('importScores', { assignmentId: asgId, lines: lines(), mode: mode() });
+          UI.toast('นำเข้าคะแนนแล้ว ' + (done.add.length + done.update.length) + ' คน', 'ok');
+          show(done);
+          if (reload) reload();
+        } catch (e) { UI.toast(e.message, 'err'); busy(this, false); }
+      };
+    }
+    $('#impCheck').onclick = async function () {
+      var ls = lines();
+      if (!ls.length) return UI.toast('วางข้อมูลคะแนนก่อน', 'err');
+      busy(this, true, 'กำลังตรวจ...');
+      try { show(await API.call('importScores', { assignmentId: asgId, lines: ls, mode: mode(), dryRun: true })); }
+      catch (e) { UI.toast(e.message, 'err'); }
+      busy(this, false);
+    };
   }
 
   function gradeRows() {
@@ -467,7 +552,7 @@
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เลขที่</th><th>ชื่อ</th><th>สถานะ</th><th class="num">อัตโนมัติ</th><th class="num">ครูให้</th></tr></thead><tbody>' +
       rows.map(function (s, i) {
         return '<tr class="clickable' + (i === G.idx ? ' sel' : '') + '" data-i="' + i + '"><td>' + esc(s.no) + '</td><td>' + esc(s.name) + '</td><td>' +
-          (s.submitted ? '<span class="chip ' + (s.status === 'ส่งช้า' ? 'late' : 'done') + '">' + esc(s.status) + '</span>' + (s.note ? ' <span class="small muted" title="' + esc(s.note) + '">ครูส่งแทน</span>' : '') :
+          (s.submitted ? '<span class="chip ' + (s.status === 'ส่งช้า' ? 'late' : 'done') + '">' + esc(s.status) + '</span>' + (s.note ? ' <span class="small muted" title="' + esc(s.note) + '">' + (/^นำเข้า/.test(s.note) ? 'นำเข้า' : 'ครูส่งแทน') + '</span>' : '') :
             s.draft ? '<span class="chip review">มีร่าง ' + s.draft.count + ' ข้อ</span>' : '<span class="chip todo">ยังไม่ส่ง</span>') + '</td>' +
           '<td class="num">' + (s.submitted ? s.auto : '-') + '</td><td class="num">' + (s.teacher === null || s.teacher === undefined ? (s.submitted ? '<span style="color:var(--review)">รอตรวจ</span>' : '-') : '<b style="color:var(--gold)">' + s.teacher + '</b>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
