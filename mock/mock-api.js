@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var KEY = 'astrolms-mock-db-v2';
+  var KEY = 'astrolms-mock-db-v3';
   if (/[?&]reset=1/.test(location.search)) {
     localStorage.removeItem(KEY);
     localStorage.removeItem('astrolms-mock-uid');
@@ -53,6 +53,10 @@
     be.handle({ action: 'bind', idToken: 'dev:seed9', payload: { studentId: '10006' } });
     be.handle({ action: 'saveDraft', idToken: 'dev:seed9', payload: { assignmentId: 'ws01', answers: {
       q1: 'true', q2: 'false', q3: 'b', q4: 'd', q5: ['a', 'c'], q6: '13.5' } } });
+    // คะแนนสอบ (คะแนนนอกระบบ ไม่มีไฟล์ใบงาน) → ขึ้นเฉพาะหน้าผลการเรียน
+    be.handle({ action: 'saveAssignment', adminKey: 'demo', payload: { id: 'exam-mid', term: 'A1', cat: 'mid', title: 'สอบกลางภาค', file: '', full: 30 } });
+    be.handle({ action: 'saveAssignment', adminKey: 'demo', payload: { id: 'exam-fin', term: 'A1', cat: 'final', title: 'สอบปลายภาค', file: '', full: 40 } });
+    be.handle({ action: 'importScores', adminKey: 'demo', payload: { assignmentId: 'exam-mid', lines: [['10001', '24'], ['10002', '27.5'], ['10003', '18']] } });
   }
 
   window.MockAPI = {
