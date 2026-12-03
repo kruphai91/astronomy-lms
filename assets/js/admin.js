@@ -10,7 +10,7 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
-  var S = { init: null, tab: 'overview', room: '', term: '', grade: { asg: '', room: '', data: null, idx: -1 }, poll: null, timer: null };
+  var S = { init: null, tab: 'overview', room: null, term: '', grade: { asg: '', room: null, data: null, idx: -1 }, poll: null, timer: null };
 
   var TABS = [
     ['overview', 'trophy', 'ภาพรวมคะแนน'], ['checkin', 'checkin', 'เช็คชื่อ'],
@@ -30,7 +30,8 @@
   async function loadInit() {
     try {
       S.init = await API.call('adminInit');
-      S.room = S.room || (S.init.rooms[0] && S.init.rooms[0].room) || '';
+      // room: null = ยังไม่เลือก → ห้องแรก · '' = ทุกห้อง
+      if (S.room === null) S.room = (S.init.rooms[0] && S.init.rooms[0].room) || '';
       var terms = S.init.terms || [];
       if (!S.term) S.term = sessionStorage.getItem('astrolms-admin-term') || '';
       if (!terms.some(function (t) { return t.id === S.term; })) {
@@ -152,7 +153,7 @@
       try {
         var r = await API.call('promote', { from: from, to: to });
         UI.toast('เลื่อนชั้นแล้ว ' + r.changed + ' คน', 'ok');
-        S.room = ''; await loadInit();
+        S.room = null; await loadInit();
       } catch (x) { UI.toast(x.message, 'err'); }
       busy(this, false);
     };
@@ -183,7 +184,7 @@
   /* ============================ ภาพรวมคะแนน ============================ */
 
   async function tabOverview(pane) {
-    pane.innerHTML = '<div class="card"><div class="row-between" style="margin-bottom:14px"><div class="row">' + roomSelect('ovRoom', S.room) + '</div>' +
+    pane.innerHTML = '<div class="card"><div class="row-between" style="margin-bottom:14px"><div class="row">' + roomSelect('ovRoom', S.room, true) + '</div>' +
       '<div class="row"><button class="btn btn-sm" id="csvBtn">' + icon('download') + ' CSV</button>' +
       '<button class="btn btn-sm btn-gold" id="rebuildBtn">' + icon('refresh') + ' คำนวณ 6_Master_Scores</button></div></div>' +
       '<div id="ovBody">' + UI.loadingHTML('กำลังรวมคะแนน...') + '</div></div>';
@@ -200,10 +201,10 @@
           '<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">' + gradeOrder.filter(function (k) { return g[k]; }).map(function (k) {
             return '<span class="chip plain ' + (k === 'ร' || k === '0' ? 'overdue' : 'todo') + '">เกรด ' + k + ' : ' + g[k] + ' คน</span>';
           }).join('') + '<span class="chip plain review">ผูก LINE แล้ว ' + rows.filter(function (r) { return r.bound; }).length + '/' + rows.length + '</span></div>' +
-          '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ-นามสกุล</th><th class="num">เช็คชื่อ</th>' +
+          '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + (S.room ? '' : '<th>ห้อง</th>') + '<th>เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ-นามสกุล</th><th class="num">เช็คชื่อ</th>' +
           '<th class="num">ส่งงาน</th><th class="num">ค้างบังคับ</th><th class="num">คะแนนรวม</th><th class="num">ร้อยละ</th><th class="num">เกรด</th></tr></thead><tbody>' +
           rows.map(function (r) {
-            return '<tr><td>' + esc(r.no) + '</td><td>' + esc(r.id) + (r.bound ? '' : ' <span class="small muted">(ยังไม่ผูก)</span>') + '</td><td>' + esc(r.name) + '</td>' +
+            return '<tr>' + (S.room ? '' : '<td>' + esc(r.room) + '</td>') + '<td>' + esc(r.no) + '</td><td>' + esc(r.id) + (r.bound ? '' : ' <span class="small muted">(ยังไม่ผูก)</span>') + '</td><td>' + esc(r.name) + '</td>' +
               '<td class="num">' + r.attendance.attended + '/' + r.attendance.issued + '</td>' +
               '<td class="num">' + (r.counts.done + r.counts.late) + '/' + r.counts.all + (r.counts.late ? ' <span class="small" style="color:var(--late)">(ช้า ' + r.counts.late + ')</span>' : '') + '</td>' +
               '<td class="num" style="color:' + (r.missing ? 'var(--over)' : 'inherit') + '">' + r.missing + '</td>' +
@@ -245,7 +246,7 @@
     pane.innerHTML = '<div class="grid grid-2">' +
       '<div class="card"><div class="card-title">' + icon('sparkle') + '<h3>สุ่มรหัสเช็คอิน 5 หลัก</h3></div>' +
       '<p class="small muted" style="margin-top:-6px">นับคาบให้รายวิชา <b style="color:var(--nebula)">' + esc((curTerm() || {}).name || '') + '</b> (เปลี่ยนได้ที่แถบรายวิชาด้านบน)</p>' +
-      '<div class="form-grid"><label class="field"><span>ห้อง</span>' + roomSelect('ciRoom', S.room) + '</label>' +
+      '<div class="form-grid"><label class="field"><span>ห้อง</span>' + roomSelect('ciRoom', S.room || ((S.init.rooms[0] || {}).room)) + '</label>' +
       '<label class="field"><span>วันที่</span><input class="input" type="date" id="ciDate" value="' + todayISO + '"></label>' +
       '<label class="field"><span>หมดอายุใน</span><select class="input" id="ciMin"><option value="5">5 นาที</option><option value="10">10 นาที</option><option value="15" selected>15 นาที</option><option value="30">30 นาที</option><option value="60">60 นาที</option></select></label></div>' +
       '<div class="field" style="margin:14px 0 0"><span>คาบที่สอน <small class="muted">(เลือกได้มากกว่า 1 คาบ · คาบคู่จะนับคะแนนเช็คชื่อเป็น 2 คาบ)</small></span>' +
@@ -435,10 +436,10 @@
     var tl = termAsgs();
     if (!tl.some(function (a) { return a.id === G.asg; })) G.asg = '';
     G.asg = G.asg || (tl.filter(function (a) { return a.manual; })[0] || tl[0] || {}).id || '';
-    G.room = G.room || S.room;
+    if (G.room === null) G.room = S.room;
     pane.innerHTML = '<div class="card"><div class="form-grid"><label class="field"><span>ใบงาน</span><select class="input" id="gAsg">' +
       tl.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === G.asg ? ' selected' : '') + '>' + esc(a.id + ' · ' + a.title) + (a.manual ? ' (มีอัตนัย)' : '') + '</option>'; }).join('') +
-      '</select></label><label class="field"><span>ห้อง</span>' + roomSelect('gRoom', G.room) + '</label>' +
+      '</select></label><label class="field"><span>ห้อง</span>' + roomSelect('gRoom', G.room, true) + '</label>' +
       '<label class="field switch"><input type="checkbox" id="gOnly" checked><span style="margin:0">แสดงเฉพาะที่ส่งแล้ว / มีฉบับร่าง</span></label></div>' +
       '<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn btn-sm" id="gImportBtn">' + icon('download') + ' นำเข้าคะแนนเดิม</button></div></div>' +
       '<div id="impCard"></div>' +
@@ -549,14 +550,14 @@
     var pend = sent.filter(function (s) { return s.teacher === null; });
     var drafts = d.list.filter(function (s) { return s.draft; });
     $('#gList').innerHTML = '<div class="row-between" style="margin-bottom:10px"><b>' + esc(d.assignment.title) + '</b><span class="small muted">ส่งแล้ว ' + sent.length + '/' + d.list.length + ' · รอตรวจ ' + pend.length + ' · มีร่างยังไม่ส่ง ' + drafts.length + '</span></div>' +
-      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เลขที่</th><th>ชื่อ</th><th>สถานะ</th><th class="num">อัตโนมัติ</th><th class="num">ครูให้</th></tr></thead><tbody>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + (G.room ? '' : '<th>ห้อง</th>') + '<th>เลขที่</th><th>ชื่อ</th><th>สถานะ</th><th class="num">อัตโนมัติ</th><th class="num">ครูให้</th></tr></thead><tbody>' +
       rows.map(function (s, i) {
-        return '<tr class="clickable' + (i === G.idx ? ' sel' : '') + '" data-i="' + i + '"><td>' + esc(s.no) + '</td><td>' + esc(s.name) + '</td><td>' +
+        return '<tr class="clickable' + (i === G.idx ? ' sel' : '') + '" data-i="' + i + '">' + (G.room ? '' : '<td>' + esc(s.room) + '</td>') + '<td>' + esc(s.no) + '</td><td>' + esc(s.name) + '</td><td>' +
           (s.submitted ? '<span class="chip ' + (s.status === 'ส่งช้า' ? 'late' : 'done') + '">' + esc(s.status) + '</span>' + (s.note ? ' <span class="small muted" title="' + esc(s.note) + '">' + (/^นำเข้า/.test(s.note) ? 'นำเข้า' : 'ครูส่งแทน') + '</span>' : '') :
             s.draft ? '<span class="chip review">มีร่าง ' + s.draft.count + ' ข้อ</span>' : '<span class="chip todo">ยังไม่ส่ง</span>') + '</td>' +
           '<td class="num">' + (s.submitted ? s.auto : '-') + '</td><td class="num">' + (s.teacher === null || s.teacher === undefined ? (s.submitted ? '<span style="color:var(--review)">รอตรวจ</span>' : '-') : '<b style="color:var(--gold)">' + s.teacher + '</b>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      (rows.length ? '' : '<p class="muted" style="text-align:center;padding:16px">ยังไม่มีนักเรียนห้องนี้ส่งใบงานนี้</p>');
+      (rows.length ? '' : '<p class="muted" style="text-align:center;padding:16px">ยังไม่มีนักเรียน' + (G.room ? 'ห้องนี้' : '') + 'ส่งใบงานนี้</p>');
     $('#gList tbody').onclick = function (e) { var tr = e.target.closest('[data-i]'); if (tr) { G.idx = +tr.dataset.i; drawList(); drawDetail(); } };
   }
 
