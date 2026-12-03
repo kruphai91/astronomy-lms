@@ -41,7 +41,7 @@ var HEADERS = {
   '2_CheckIn_Codes': ['รหัส_5_หลัก', 'ชั้น/ห้อง', 'วันที่/คาบ', 'เวลาเปิด', 'เวลาหมดอายุ', 'สถานะ', 'รหัสเทอม'],
   '3_Attendance': ['Timestamp', 'เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'รหัสคาบ', 'สถานะ'],
   '4_Assignments': ['รหัสใบงาน', 'บทเรียน', 'ชื่อใบงาน', 'ชื่อไฟล์_HTML', 'คะแนนเต็ม',
-    'บังคับส่ง_ติด_ร (TRUE/FALSE)', 'กำหนดส่งแยกห้อง (JSON)', 'รหัสเทอม'],
+    'บังคับส่ง_ติด_ร (TRUE/FALSE)', 'กำหนดส่งแยกห้อง (JSON)', 'รหัสเทอม', 'คะแนนส่งงาน (TRUE/FALSE)'],
   '5_Submissions': ['Timestamp', 'รหัสใบงาน', 'เลขประจำตัว', 'ชั้น/ห้อง', 'JSON_คำตอบ',
     'คะแนนอัตโนมัติ', 'คะแนนครูตรวจ', 'สถานะส่ง (ตรงเวลา/ส่งช้า)', 'หมายเหตุ'],
   '6_Master_Scores': ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'คะแนนเช็คชื่อ',
@@ -55,7 +55,7 @@ var C = {
   STU: { NO: 0, ID: 1, NAME: 2, ROOM: 3, LINE: 4 },
   CODE: { CODE: 0, ROOM: 1, PERIOD: 2, OPEN: 3, EXPIRE: 4, STATUS: 5, TERM: 6 },
   ATT: { TS: 0, ID: 1, NAME: 2, ROOM: 3, CODE: 4, STATUS: 5 },
-  ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6, TERM: 7 },
+  ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6, TERM: 7, COMPLETE: 8 },
   SUB: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, AUTO: 5, TEACHER: 6, STATUS: 7, NOTE: 8 },
   DRAFT: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, COUNT: 5 },
   TERM: { ID: 0, NAME: 1, SUB: 2, LESSONS: 3, OPEN: 4 }
@@ -147,6 +147,7 @@ var ADMIN_ACTIONS = {
   resetLine: admResetLine_,
   classReport: admClassReport_,
   saveTerm: admSaveTerm_,
+  deleteAssignment: admDeleteAssignment_,
   importScores: admImportScores_,
   promote: admPromote_,
   rebuild: function () { return rebuildMasterScores(); }
@@ -288,7 +289,7 @@ function apiWorksheet_(lineId, p) {
       answers: safeJSON_(sub.answersRaw, {}),
       score: finalScore_(sub, a),
       reviewed: sub.teacher !== null,
-      needsReview: sub.teacher === null && needsManual_(a.id)
+      needsReview: sub.teacher === null && needsReview_(a)
     };
   } else {
     var d = findDraft_(a.id, s.id);
@@ -321,9 +322,9 @@ function apiSubmit_(lineId, p) {
     return {
       status: status,
       submittedAt: iso_(now),
-      autoScore: graded.score,
+      autoScore: a.complete ? a.full : graded.score,
       autoMax: graded.max,
-      needsReview: graded.manual,
+      needsReview: graded.manual && !a.complete,
       full: a.full
     };
   });
@@ -462,6 +463,11 @@ function partialMulti_(k, v) {
   return Math.max(0, (right - (got.length - right)) / want.length);
 }
 
+/** ต้องรอครูตรวจไหม (ใบงานแบบคะแนนส่งงาน ไม่ต้องรอ) */
+function needsReview_(a) {
+  return !a.complete && needsManual_(a.id);
+}
+
 function needsManual_(asgId) {
   var key = (typeof ANSWER_KEYS !== 'undefined' && ANSWER_KEYS[asgId]) || null;
   if (!key) return true;
@@ -469,8 +475,9 @@ function needsManual_(asgId) {
 }
 
 /** คะแนนที่ใช้จริง: ถ้าครูกรอก "คะแนนครูตรวจ" ใช้ค่านั้น ไม่งั้นใช้คะแนนอัตโนมัติ */
+/** คะแนนสุดท้าย: คะแนนครูตรวจ → ไม่มีก็ใช้คะแนนเต็ม (ใบงานแบบคะแนนส่งงาน) หรือคะแนนอัตโนมัติ */
 function finalScore_(sub, a) {
-  var v = sub.teacher !== null ? sub.teacher : sub.auto;
+  var v = sub.teacher !== null ? sub.teacher : (a && a.complete ? a.full : sub.auto);
   v = Number(v) || 0;
   if (a && a.full) v = Math.min(v, a.full);
   return round2_(Math.max(0, v));
@@ -503,7 +510,7 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now) {
       due: iso_(due), state: state,
       score: sub ? finalScore_(sub, a) : null,
       submittedAt: sub ? iso_(toDate_(sub.ts)) : null,
-      pendingReview: !!(sub && sub.teacher === null && needsManual_(a.id))
+      pendingReview: !!(sub && sub.teacher === null && needsReview_(a))
     };
   });
 
@@ -638,7 +645,7 @@ function admInit_() {
     rooms: Object.keys(rooms).sort().map(function (r) { return { room: r, count: rooms[r] }; }),
     terms: terms_(),
     assignments: assignments_().map(function (a) {
-      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, manual: needsManual_(a.id) };
+      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, complete: a.complete, manual: needsReview_(a) };
     }),
     sheetUrl: ss_().getUrl(),
     attendanceFull: CONFIG.ATTENDANCE_FULL_SCORE,
@@ -732,7 +739,7 @@ function admSaveAssignment_(p) {
   var due = p.due && typeof p.due === 'object' ? p.due : {};
   Object.keys(due).forEach(function (k) { if (!due[k]) delete due[k]; });
   var row = [id, str_(p.lesson), str_(p.title), str_(p.file), Number(p.full) || 0, !!p.required,
-    Object.keys(due).length ? JSON.stringify(due) : '', p.term !== undefined ? termIdOrDefault_(p.term) : defaultTermId_()];
+    Object.keys(due).length ? JSON.stringify(due) : '', p.term !== undefined ? termIdOrDefault_(p.term) : defaultTermId_(), !!p.complete];
   return withLock_(function () {
     var sh = sh_(SHEET.ASG);
     var v = sh.getDataRange().getValues();
@@ -749,7 +756,8 @@ function admSaveAssignment_(p) {
         p.full !== undefined ? row[4] : cur[4],
         p.required !== undefined ? row[5] : cur[5],
         p.due !== undefined ? row[6] : cur[6],
-        p.term !== undefined ? row[7] : (cur[7] === undefined ? '' : cur[7])
+        p.term !== undefined ? row[7] : (cur[7] === undefined ? '' : cur[7]),
+        p.complete !== undefined ? row[8] : (cur[8] === undefined ? '' : cur[8])
       ];
       sh.getRange(at, 1, 1, merged.length).setValues([merged]);
     } else {
@@ -808,7 +816,7 @@ function admSubmissions_(p) {
     return item;
   });
   return {
-    assignment: { id: a.id, title: a.title, lesson: a.lesson, full: a.full, file: a.file, due: a.due, required: a.required },
+    assignment: { id: a.id, title: a.title, lesson: a.lesson, full: a.full, file: a.file, due: a.due, required: a.required, complete: a.complete },
     key: key,
     list: list
   };
@@ -914,6 +922,23 @@ function admImportScores_(p) {
   });
 }
 
+/** ลบใบงานออกจาก 4_Assignments (งานที่นักเรียนส่งแล้วยังเก็บไว้ใน 5_Submissions แต่ไม่นับคะแนน) */
+function admDeleteAssignment_(p) {
+  var id = str_(p.id);
+  return withLock_(function () {
+    var sh = sh_(SHEET.ASG);
+    var v = sh.getDataRange().getValues();
+    var at = -1;
+    for (var i = v.length - 1; i >= 1; i--) if (str_(v[i][C.ASG.ID]) === id) { at = i + 1; break; }
+    if (at < 0) throw err_('NOT_FOUND', 'ไม่พบใบงาน ' + id);
+    sh.deleteRow(at);
+    SpreadsheetApp.flush();
+    clearCaches_();
+    var subs = rows_(SHEET.SUB).filter(function (r) { return str_(r[C.SUB.ASG]) === id; }).length;
+    return { id: id, deleted: true, submissionsKept: subs };
+  });
+}
+
 function admAllowResubmit_(p) {
   var a = findAssignment_(p.assignmentId);
   var id = str_(p.studentId);
@@ -947,7 +972,7 @@ function admSubmitFromDraft_(p) {
     sh_(SHEET.SUB).appendRow([draftTime, a.id, s.id, s.room, JSON.stringify(answers), graded.score, '', status, note]);
     deleteDraft_(a.id, s.id);
     SpreadsheetApp.flush();
-    return { studentId: s.id, status: status, submittedAt: iso_(draftTime), autoScore: graded.score, note: note };
+    return { studentId: s.id, status: status, submittedAt: iso_(draftTime), autoScore: a.complete ? a.full : graded.score, note: note };
   });
 }
 
@@ -1082,7 +1107,7 @@ function assignments_() {
     return {
       id: str_(r[C.ASG.ID]), lesson: str_(r[C.ASG.LESSON]) || 'ทั่วไป', title: str_(r[C.ASG.TITLE]),
       file: str_(r[C.ASG.FILE]), full: Number(r[C.ASG.FULL]) || 0, required: bool_(r[C.ASG.REQ]),
-      due: parseDue_(r[C.ASG.DUE]), term: str_(r[C.ASG.TERM]), row: i + 2
+      due: parseDue_(r[C.ASG.DUE]), term: str_(r[C.ASG.TERM]), complete: bool_(r[C.ASG.COMPLETE]), row: i + 2
     };
   }).filter(function (a) { return a.id; });
   var def = defaultTermId_();
@@ -1179,7 +1204,7 @@ function findAssignment_(id) {
 }
 
 function publicAssignment_(a, room) {
-  return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: iso_(dueFor_(a, room)) };
+  return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, complete: a.complete, due: iso_(dueFor_(a, room)) };
 }
 
 /** ใบงานนี้มอบหมายให้ห้องนี้ไหม: JSON ว่าง = ทุกห้อง, มี "default" = ทุกห้อง, ไม่งั้นต้องมีชื่อห้อง */
@@ -1466,9 +1491,9 @@ function setup() {
   var subSh = ss.getSheetByName(SHEET.SUB);
   if (!str_(subSh.getRange(1, C.SUB.NOTE + 1).getValue())) subSh.getRange(1, C.SUB.NOTE + 1).setValue('หมายเหตุ').setFontWeight('bold');
   // ชีตเดิมที่สร้างก่อนมีภาคเรียน → เติมหัวคอลัมน์ "รหัสเทอม" (แถวเดิมที่เว้นว่าง = เทอมแรกใน 8_Terms)
-  [[SHEET.CODES, C.CODE.TERM], [SHEET.ASG, C.ASG.TERM]].forEach(function (x) {
+  [[SHEET.CODES, C.CODE.TERM, 'รหัสเทอม'], [SHEET.ASG, C.ASG.TERM, 'รหัสเทอม'], [SHEET.ASG, C.ASG.COMPLETE, 'คะแนนส่งงาน (TRUE/FALSE)']].forEach(function (x) {
     var sh = ss.getSheetByName(x[0]);
-    if (!str_(sh.getRange(1, x[1] + 1).getValue())) sh.getRange(1, x[1] + 1).setValue('รหัสเทอม').setFontWeight('bold');
+    if (!str_(sh.getRange(1, x[1] + 1).getValue())) sh.getRange(1, x[1] + 1).setValue(x[2]).setFontWeight('bold');
   });
   var termSh = ss.getSheetByName(SHEET.TERMS);
   if (termSh.getLastRow() === 1) {
