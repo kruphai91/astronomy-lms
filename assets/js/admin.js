@@ -1,6 +1,7 @@
 /**
  * admin.js — หลังบ้านครู (Mission Control)
- * แท็บ: ภาพรวมคะแนน · เช็คชื่อ · ใบงาน/กำหนดส่ง · ตรวจงาน · นักเรียน
+ * แท็บ: ภาพรวมคะแนน · เช็คชื่อ · ใบงาน/กำหนดส่ง · ตรวจงาน · นักเรียน · ภาคเรียน
+ * แถบ "รายวิชา" ด้านบนเลือกภาคเรียน (ดาราศาสตร์ 1 / 2) — ทุกแท็บแสดงเฉพาะข้อมูลของเทอมที่เลือก
  */
 (function () {
   'use strict';
@@ -9,11 +10,12 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
-  var S = { init: null, tab: 'overview', room: '', grade: { asg: '', room: '', data: null, idx: -1 }, poll: null, timer: null };
+  var S = { init: null, tab: 'overview', room: '', term: '', grade: { asg: '', room: '', data: null, idx: -1 }, poll: null, timer: null };
 
   var TABS = [
     ['overview', 'trophy', 'ภาพรวมคะแนน'], ['checkin', 'checkin', 'เช็คชื่อ'],
-    ['assign', 'book', 'ใบงาน & กำหนดส่ง'], ['grade', 'edit', 'ตรวจงาน'], ['students', 'users', 'นักเรียน / LINE']
+    ['assign', 'book', 'ใบงาน & กำหนดส่ง'], ['grade', 'edit', 'ตรวจงาน'], ['students', 'users', 'นักเรียน / LINE'],
+    ['terms', 'planet', 'ภาคเรียน']
   ];
 
   /* ============================ เข้าสู่ระบบ ============================ */
@@ -29,6 +31,12 @@
     try {
       S.init = await API.call('adminInit');
       S.room = S.room || (S.init.rooms[0] && S.init.rooms[0].room) || '';
+      var terms = S.init.terms || [];
+      if (!S.term) S.term = sessionStorage.getItem('astrolms-admin-term') || '';
+      if (!terms.some(function (t) { return t.id === S.term; })) {
+        var open = terms.filter(function (t) { return t.open; });
+        S.term = (open[open.length - 1] || terms[0] || {}).id || '';
+      }
       return true;
     } catch (e) {
       if (e.code === 'ADMIN_DENIED') sessionStorage.removeItem('astrolms-admin');
@@ -55,11 +63,99 @@
     $('#logoutBtn').hidden = false;
     $('#logoutBtn').onclick = function () { sessionStorage.removeItem('astrolms-admin'); location.reload(); };
     if (S.init.sheetUrl && S.init.sheetUrl.indexOf('http') === 0) { $('#sheetLink').hidden = false; $('#sheetLink').href = S.init.sheetUrl; }
-    main.innerHTML = '<div class="view"><div class="adm-tabs" id="tabs">' + TABS.map(function (t) {
+    main.innerHTML = '<div class="view"><div class="adm-term" id="termBar"></div><div class="adm-tabs" id="tabs">' + TABS.map(function (t) {
       return '<button data-tab="' + t[0] + '">' + icon(t[1]) + t[2] + '</button>';
     }).join('') + '</div><div id="pane"></div></div>';
     $('#tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) switchTab(b.dataset.tab); };
+    renderTermBar();
     switchTab(S.tab);
+  }
+
+  /* ============================ ภาคเรียน (เลือก/ตั้งค่า) ============================ */
+
+  function curTerm() { return (S.init.terms || []).filter(function (t) { return t.id === S.term; })[0] || null; }
+  function termAsgs() { return S.init.assignments.filter(function (a) { return !S.term || a.term === S.term; }); }
+
+  function renderTermBar() {
+    var terms = S.init.terms || [];
+    $('#termBar').innerHTML = '<span class="muted small">รายวิชา</span>' + terms.map(function (t) {
+      return '<button type="button" class="term-pill' + (t.id === S.term ? ' active' : '') + '" data-term="' + esc(t.id) + '">' +
+        '<b>' + esc(t.name) + '</b><small>' + esc(t.sub || t.id) + ' · ' + (t.open ? '<span style="color:var(--ok)">เปิดให้นักเรียน</span>' : '<span style="color:var(--late)">ปิดอยู่</span>') + '</small></button>';
+    }).join('');
+    $('#termBar').onclick = function (e) {
+      var b = e.target.closest('[data-term]');
+      if (!b || b.dataset.term === S.term) return;
+      S.term = b.dataset.term;
+      sessionStorage.setItem('astrolms-admin-term', S.term);
+      S.grade.asg = ''; S.grade.data = null;
+      renderTermBar();
+      switchTab(S.tab === 'terms' ? 'terms' : S.tab);
+    };
+  }
+
+  async function tabTerms(pane) {
+    var terms = S.init.terms || [];
+    pane.innerHTML = '<div class="card"><div class="card-title">' + icon('planet') + '<h3>ภาคเรียน / รายวิชา</h3></div>' +
+      '<p class="small muted">เปิดสวิตช์ = นักเรียนเห็นแท็บรายวิชานั้นและทำใบงานได้ · ปิด = นักเรียนเห็นเป็นรูปกุญแจ (ข้อมูลคะแนนยังอยู่ครบ) · บทเรียนพิมพ์บรรทัดละ 1 บท ใช้เรียงลำดับและเป็นตัวเลือกตอนเพิ่มใบงาน</p>' +
+      '<div id="termList">' + terms.map(termRowHTML).join('') + '</div>' +
+      '<button class="btn btn-sm" id="addTerm" style="margin-top:10px">' + icon('plus') + ' เพิ่มรายวิชา/ภาคเรียน</button></div>' +
+      '<div class="card" style="margin-top:16px"><div class="card-title">' + icon('rocket') + '<h3>เลื่อนชั้นนักเรียน</h3></div>' +
+      '<p class="small muted">เปลี่ยนชั้นของนักเรียนทุกคนในแท็บ 1_Students เช่น ม.5/1 → ม.6/1 (เลขห้องเดิม) · บัญชี LINE คะแนน และการเช็คชื่อของเทอมก่อนยังอยู่ครบ ระบบจับคู่ห้องจากเลขห้อง</p>' +
+      '<div class="row" style="flex-wrap:wrap;gap:10px"><label class="field" style="margin:0"><span>จากระดับชั้น</span><input class="input" id="pFrom" value="ม.5" style="width:110px"></label>' +
+      '<span style="margin-top:22px">→</span><label class="field" style="margin:0"><span>เป็น</span><input class="input" id="pTo" value="ม.6" style="width:110px"></label>' +
+      '<button class="btn btn-gold" id="promoteBtn" style="margin-top:22px">' + icon('rocket') + ' เลื่อนชั้น</button></div></div>';
+    function termRowHTML(t) {
+      return '<div class="term-row" data-id="' + esc(t.id) + '">' +
+        '<div><div class="mono" style="color:var(--gold)">' + esc(t.id) + '</div></div>' +
+        '<div class="stack" style="gap:6px"><input class="input" data-f="name" value="' + esc(t.name) + '" placeholder="ชื่อรายวิชา เช่น ดาราศาสตร์ 1">' +
+        '<input class="input" data-f="sub" value="' + esc(t.sub) + '" placeholder="ชั้น/ภาคเรียน เช่น ม.5 ภาคเรียนที่ 2"></div>' +
+        '<textarea class="input" data-f="lessons" rows="3" placeholder="บทที่ 1 ...">' + esc((t.lessons || []).join('\n')) + '</textarea>' +
+        '<div class="stack" style="gap:8px;align-items:flex-end"><label class="field switch" style="margin:0"><input type="checkbox" data-f="open"' + (t.open ? ' checked' : '') + '><span style="margin:0">เปิดให้นักเรียน</span></label>' +
+        '<button class="btn btn-sm btn-primary" data-save>' + icon('save') + ' บันทึก</button></div></div>';
+    }
+    async function save(row, onlyOpen) {
+      var payload = { id: row.dataset.id, open: $('[data-f=open]', row).checked };
+      if (!onlyOpen) {
+        payload.name = $('[data-f=name]', row).value.trim();
+        payload.sub = $('[data-f=sub]', row).value.trim();
+        payload.lessons = $('[data-f=lessons]', row).value.split('\n');
+      }
+      var r = await API.call('saveTerm', payload);
+      S.init.terms = r.terms;
+      renderTermBar();
+      return r;
+    }
+    $('#termList').onchange = async function (e) {
+      if (e.target.dataset.f !== 'open') return;
+      var row = e.target.closest('.term-row');
+      try { await save(row, true); UI.toast(e.target.checked ? 'เปิดภาคเรียนให้นักเรียนแล้ว' : 'ปิดภาคเรียนแล้ว', 'ok'); }
+      catch (x) { e.target.checked = !e.target.checked; UI.toast(x.message, 'err'); }
+    };
+    $('#termList').onclick = async function (e) {
+      var b = e.target.closest('[data-save]');
+      if (!b) return;
+      busy(b, true, 'บันทึก...');
+      try { await save(b.closest('.term-row')); UI.toast('บันทึกแล้ว', 'ok'); } catch (x) { UI.toast(x.message, 'err'); }
+      busy(b, false);
+    };
+    $('#addTerm').onclick = async function () {
+      var n = terms.length + 1, id = 'A' + n;
+      while (terms.some(function (t) { return t.id === id; })) id = 'A' + (++n);
+      try { await API.call('saveTerm', { id: id, name: 'รายวิชาใหม่', sub: '', lessons: [], open: false }); await loadInit(); renderTermBar(); switchTab('terms'); }
+      catch (x) { UI.toast(x.message, 'err'); }
+    };
+    $('#promoteBtn').onclick = async function () {
+      var from = $('#pFrom').value.trim(), to = $('#pTo').value.trim();
+      if (!from || !to) return UI.toast('กรอกระดับชั้นให้ครบ', 'err');
+      if (!await UI.confirm('เลื่อนชั้น ' + from + ' → ' + to + ' ?', 'นักเรียนทุกคนที่อยู่ ' + from + '/… จะเปลี่ยนเป็น ' + to + '/… (เลขห้องเดิม) · ทำครั้งเดียวตอนขึ้นปีการศึกษาใหม่', 'เลื่อนชั้น', 'btn-gold')) return;
+      busy(this, true, 'กำลังเลื่อนชั้น...');
+      try {
+        var r = await API.call('promote', { from: from, to: to });
+        UI.toast('เลื่อนชั้นแล้ว ' + r.changed + ' คน', 'ok');
+        S.room = ''; await loadInit();
+      } catch (x) { UI.toast(x.message, 'err'); }
+      busy(this, false);
+    };
   }
 
   function switchTab(t) {
@@ -68,7 +164,7 @@
     $$('#tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === t); });
     var pane = $('#pane');
     pane.innerHTML = UI.loadingHTML('กำลังโหลด...');
-    ({ overview: tabOverview, checkin: tabCheckin, assign: tabAssign, grade: tabGrade, students: tabStudents })[t](pane);
+    ({ overview: tabOverview, checkin: tabCheckin, assign: tabAssign, grade: tabGrade, students: tabStudents, terms: tabTerms })[t](pane);
   }
 
   function roomSelect(id, value, withAll) {
@@ -95,7 +191,7 @@
     async function load() {
       S.room = $('#ovRoom').value;
       try {
-        rows = await API.call('classReport', { room: S.room });
+        rows = await API.call('classReport', { room: S.room, term: S.term });
         if (!$('#ovBody')) return; // ครูเปลี่ยนแท็บไปแล้ว
         var g = {};
         rows.forEach(function (r) { g[r.grade] = (g[r.grade] || 0) + 1; });
@@ -133,7 +229,7 @@
       var blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'คะแนน-' + (S.room || 'ทุกห้อง').replace(/\//g, '-') + '.csv';
+      a.download = 'คะแนน-' + ((curTerm() || {}).name || '') + '-' + (S.room || 'ทุกห้อง').replace(/\//g, '-') + '.csv';
       a.click();
     };
     load();
@@ -148,6 +244,7 @@
     try { lastPeriods = JSON.parse(localStorage.getItem('astrolms-last-periods') || '[]'); } catch (x) { /* ignore */ }
     pane.innerHTML = '<div class="grid grid-2">' +
       '<div class="card"><div class="card-title">' + icon('sparkle') + '<h3>สุ่มรหัสเช็คอิน 5 หลัก</h3></div>' +
+      '<p class="small muted" style="margin-top:-6px">นับคาบให้รายวิชา <b style="color:var(--nebula)">' + esc((curTerm() || {}).name || '') + '</b> (เปลี่ยนได้ที่แถบรายวิชาด้านบน)</p>' +
       '<div class="form-grid"><label class="field"><span>ห้อง</span>' + roomSelect('ciRoom', S.room) + '</label>' +
       '<label class="field"><span>วันที่</span><input class="input" type="date" id="ciDate" value="' + todayISO + '"></label>' +
       '<label class="field"><span>หมดอายุใน</span><select class="input" id="ciMin"><option value="5">5 นาที</option><option value="10">10 นาที</option><option value="15" selected>15 นาที</option><option value="30">30 นาที</option><option value="60">60 นาที</option></select></label></div>' +
@@ -182,7 +279,7 @@
       try { localStorage.setItem('astrolms-last-periods', JSON.stringify(selectedPeriods())); } catch (x) { /* ignore */ }
       busy(this, true, 'กำลังสุ่ม...');
       try {
-        var r = await API.call('genCode', { room: $('#ciRoom').value, period: period, minutes: $('#ciMin').value });
+        var r = await API.call('genCode', { room: $('#ciRoom').value, period: period, minutes: $('#ciMin').value, term: S.term });
         showLive(r.code, r.expire, r.room);
         loadList();
       } catch (e) { UI.toast(e.message, 'err'); }
@@ -190,7 +287,7 @@
     };
     async function loadList() {
       try {
-        var list = await API.call('codes', { room: $('#ciRoom').value, limit: 30 });
+        var list = await API.call('codes', { room: $('#ciRoom').value, limit: 30, term: S.term });
         if (!$('#ciList')) return;
         $('#ciList').innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ห้อง</th><th>วันที่/คาบ</th><th>หมดอายุ</th><th class="num">มาเรียน</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
           list.map(function (c) {
@@ -268,8 +365,13 @@
 
   async function tabAssign(pane) {
     await loadInit();
-    var list = S.init.assignments;
-    pane.innerHTML = '<div class="card"><div class="row-between" style="margin-bottom:12px"><h3 style="margin:0">ใบงานทั้งหมด (' + list.length + ')</h3>' +
+    var list = termAsgs();
+    var plan = (curTerm() || {}).lessons || [];
+    list = list.slice().sort(function (a, b) {
+      var x = plan.indexOf(a.lesson), y = plan.indexOf(b.lesson);
+      return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+    });
+    pane.innerHTML = '<div class="card"><div class="row-between" style="margin-bottom:12px"><h3 style="margin:0">ใบงาน ' + esc((curTerm() || {}).name || '') + ' (' + list.length + ')</h3>' +
       '<button class="btn btn-sm btn-primary" id="newAsg">' + icon('plus') + ' เพิ่มใบงาน</button></div>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>บทเรียน</th><th>ชื่อใบงาน</th><th>ไฟล์</th><th class="num">เต็ม</th><th>บังคับ</th><th>กำหนดส่ง</th><th></th></tr></thead><tbody>' +
       list.map(function (a, i) {
@@ -286,7 +388,10 @@
 
   function editAssignment(a) {
     var isNew = !a;
-    a = a || { id: '', lesson: '', title: '', file: '', full: 10, required: false, due: {} };
+    a = a || { id: '', term: S.term, lesson: ((curTerm() || {}).lessons || [])[0] || '', title: '', file: '', full: 10, required: false, due: {} };
+    var terms = S.init.terms || [];
+    var allLessons = [];
+    terms.forEach(function (t) { (t.lessons || []).forEach(function (l) { if (allLessons.indexOf(l) < 0) allLessons.push(l); }); });
     var rooms = S.init.rooms.map(function (r) { return r.room; });
     var due = a.due || {};
     var mode = !Object.keys(due).length ? 'all' : 'custom';
@@ -295,7 +400,11 @@
     };
     $('#asgForm').innerHTML = '<div class="card" style="margin-top:16px"><h3>' + (isNew ? 'เพิ่มใบงานใหม่' : 'แก้ไขใบงาน ' + esc(a.id)) + '</h3>' +
       '<div class="form-grid"><label class="field"><span>รหัสใบงาน (a-z 0-9)</span><input class="input" id="fId" value="' + esc(a.id) + '"' + (isNew ? '' : ' readonly') + ' placeholder="ws03"></label>' +
-      '<label class="field"><span>บทเรียน</span><input class="input" id="fLesson" value="' + esc(a.lesson) + '" placeholder="บทที่ 3 ระบบสุริยะ"></label>' +
+      '<label class="field"><span>รายวิชา/ภาคเรียน</span><select class="input" id="fTerm">' + terms.map(function (t) {
+        return '<option value="' + esc(t.id) + '"' + (t.id === (a.term || S.term) ? ' selected' : '') + '>' + esc(t.name + (t.sub ? ' · ' + t.sub : '')) + '</option>';
+      }).join('') + '</select></label>' +
+      '<label class="field"><span>บทเรียน</span><input class="input" id="fLesson" list="lessonList" value="' + esc(a.lesson) + '" placeholder="บทที่ 3 ระบบสุริยะ">' +
+      '<datalist id="lessonList">' + allLessons.map(function (l) { return '<option value="' + esc(l) + '">'; }).join('') + '</datalist></label>' +
       '<label class="field"><span>ชื่อใบงาน</span><input class="input" id="fTitle" value="' + esc(a.title) + '"></label>' +
       '<label class="field"><span>ชื่อไฟล์ HTML</span><input class="input" id="fFile" value="' + esc(a.file) + '" placeholder="ws03-solar-system.html"></label>' +
       '<label class="field"><span>คะแนนเต็ม</span><input class="input" type="number" min="0" id="fFull" value="' + esc(a.full) + '"></label>' +
@@ -309,7 +418,7 @@
     $('#fSave').onclick = async function () {
       var d = {};
       $$('[data-due]').forEach(function (inp) { if (inp.value) d[inp.dataset.due] = inp.value.replace('T', ' '); });
-      var payload = { id: $('#fId').value.trim(), lesson: $('#fLesson').value.trim(), title: $('#fTitle').value.trim(), file: $('#fFile').value.trim(),
+      var payload = { id: $('#fId').value.trim(), term: $('#fTerm').value, lesson: $('#fLesson').value.trim(), title: $('#fTitle').value.trim(), file: $('#fFile').value.trim(),
         full: +$('#fFull').value, required: $('#fReq').checked, due: d };
       if (!payload.id || !payload.title || !payload.file) return UI.toast('กรอกรหัส ชื่อใบงาน และชื่อไฟล์ให้ครบ', 'err');
       busy(this, true, 'กำลังบันทึก...');
@@ -323,10 +432,12 @@
   async function tabGrade(pane) {
     await loadInit();
     var G = S.grade;
-    G.asg = G.asg || (S.init.assignments.filter(function (a) { return a.manual; })[0] || S.init.assignments[0] || {}).id || '';
+    var tl = termAsgs();
+    if (!tl.some(function (a) { return a.id === G.asg; })) G.asg = '';
+    G.asg = G.asg || (tl.filter(function (a) { return a.manual; })[0] || tl[0] || {}).id || '';
     G.room = G.room || S.room;
     pane.innerHTML = '<div class="card"><div class="form-grid"><label class="field"><span>ใบงาน</span><select class="input" id="gAsg">' +
-      S.init.assignments.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === G.asg ? ' selected' : '') + '>' + esc(a.id + ' · ' + a.title) + (a.manual ? ' (มีอัตนัย)' : '') + '</option>'; }).join('') +
+      tl.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === G.asg ? ' selected' : '') + '>' + esc(a.id + ' · ' + a.title) + (a.manual ? ' (มีอัตนัย)' : '') + '</option>'; }).join('') +
       '</select></label><label class="field"><span>ห้อง</span>' + roomSelect('gRoom', G.room) + '</label>' +
       '<label class="field switch"><input type="checkbox" id="gOnly" checked><span style="margin:0">แสดงเฉพาะที่ส่งแล้ว / มีฉบับร่าง</span></label></div></div>' +
       '<div class="grade-layout" style="margin-top:16px"><div class="card" id="gList"></div><div class="card" id="gDetail"><div class="empty">' + icon('edit') + '<p>เลือกนักเรียนเพื่อตรวจ</p></div></div></div>';
@@ -335,6 +446,7 @@
     $('#gOnly').onchange = drawList;
     async function load() {
       $('#gList').innerHTML = UI.loadingHTML('กำลังโหลดงานที่ส่ง...');
+      if (!G.asg) { if ($('#gList')) $('#gList').innerHTML = '<p class="muted">ยังไม่มีใบงานในรายวิชานี้</p>'; return; }
       try { G.data = await API.call('submissions', { assignmentId: G.asg, room: G.room }); if ($('#gList')) drawList(); }
       catch (e) { $('#gList').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
     }
