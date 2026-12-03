@@ -1328,8 +1328,10 @@ function round2_(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
 }
 
+/** เรียงตามห้อง (ม.6/2 ก่อน ม.6/10) แล้วตามเลขที่ — ใช้กับ "ทุกห้อง" ด้วย */
 function byNo_(a, b) {
-  return (Number(a.no) || 0) - (Number(b.no) || 0);
+  var r = String(a.room || '').localeCompare(String(b.room || ''), 'th', { numeric: true });
+  return r || (Number(a.no) || 0) - (Number(b.no) || 0);
 }
 
 function safeJSON_(s, fallback) {
