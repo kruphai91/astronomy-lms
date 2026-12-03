@@ -377,7 +377,7 @@
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>บทเรียน</th><th>ชื่อใบงาน</th><th>ไฟล์</th><th class="num">เต็ม</th><th>บังคับ</th><th>กำหนดส่ง</th><th></th></tr></thead><tbody>' +
       list.map(function (a, i) {
         var dues = Object.keys(a.due || {}).map(function (k) { return '<div class="small"><b>' + esc(k === 'default' ? 'ทุกห้อง' : k) + '</b> ' + esc(a.due[k]) + '</div>'; }).join('') || '<span class="muted small">ทุกห้อง ไม่มีกำหนด</span>';
-        return '<tr><td class="mono">' + esc(a.id) + '</td><td>' + esc(a.lesson) + '</td><td>' + esc(a.title) + (a.manual ? ' <span class="chip review">มีอัตนัย</span>' : '') + '</td>' +
+        return '<tr><td class="mono">' + esc(a.id) + '</td><td>' + esc(a.lesson) + '</td><td>' + esc(a.title) + (a.complete ? ' <span class="chip done">คะแนนส่งงาน</span>' : a.manual ? ' <span class="chip review">มีอัตนัย</span>' : '') + '</td>' +
           '<td class="small muted">' + esc(a.file) + '</td><td class="num">' + a.full + '</td><td>' + (a.required ? '<span class="badge-req">บังคับ</span>' : '-') + '</td><td>' + dues + '</td>' +
           '<td><button class="btn btn-sm" data-edit="' + i + '">' + icon('edit') + ' แก้ไข</button></td></tr>';
       }).join('') + '</tbody></table></div>' +
@@ -409,10 +409,13 @@
       '<label class="field"><span>ชื่อใบงาน</span><input class="input" id="fTitle" value="' + esc(a.title) + '"></label>' +
       '<label class="field"><span>ชื่อไฟล์ HTML</span><input class="input" id="fFile" value="' + esc(a.file) + '" placeholder="ws03-solar-system.html"></label>' +
       '<label class="field"><span>คะแนนเต็ม</span><input class="input" type="number" min="0" id="fFull" value="' + esc(a.full) + '"></label>' +
-      '<label class="field switch"><input type="checkbox" id="fReq"' + (a.required ? ' checked' : '') + '><span style="margin:0">บังคับส่ง (ค้าง = ติด ร)</span></label></div>' +
+      '<label class="field switch"><input type="checkbox" id="fReq"' + (a.required ? ' checked' : '') + '><span style="margin:0">บังคับส่ง (ค้าง = ติด ร)</span></label>' +
+      '<label class="field switch"><input type="checkbox" id="fComplete"' + (a.complete ? ' checked' : '') + '><span style="margin:0">ให้คะแนนเต็มเมื่อส่ง (ไม่คิดถูก-ผิด)</span></label></div>' +
+      '<p class="small muted" style="margin-top:-4px">ติ๊ก "ให้คะแนนเต็มเมื่อส่ง" = ใครส่งได้คะแนนเต็มทันที รวมคนที่ส่งไปแล้ว · ครูยังดูคำตอบถูก-ผิดได้ในแท็บตรวจงาน และแก้คะแนนรายคนได้ · เหมาะกับแบบทดสอบก่อนเรียน</p>' +
       '<h3 style="margin-top:18px">กำหนดส่งแยกห้อง</h3><p class="small muted">ช่อง "ค่าเริ่มต้น" ใช้กับทุกห้องที่ไม่ได้กำหนดแยก · เว้นว่างทั้งหมด = ทุกห้อง ไม่มีกำหนดส่ง · ถ้ากรอกเฉพาะบางห้องโดยไม่กรอกค่าเริ่มต้น = มอบหมายเฉพาะห้องนั้น</p>' +
       '<div class="form-grid">' + dueRow('default', 'ค่าเริ่มต้น (ทุกห้อง)') + rooms.map(function (r) { return dueRow(r, r); }).join('') + '</div>' +
-      '<div class="row" style="margin-top:16px"><button class="btn btn-ghost" id="fCancel">ยกเลิก</button><span class="spacer"></span><button class="btn btn-primary" id="fSave">' + icon('save') + ' บันทึก</button></div></div>';
+      '<div class="row" style="margin-top:16px"><button class="btn btn-ghost" id="fCancel">ยกเลิก</button>' +
+      (isNew ? '' : '<button class="btn btn-danger btn-sm" id="fDelete">' + icon('x') + ' ลบใบงาน</button>') + '<span class="spacer"></span><button class="btn btn-primary" id="fSave">' + icon('save') + ' บันทึก</button></div></div>';
     void mode;
     $('#asgForm').scrollIntoView({ behavior: 'smooth' });
     $('#fCancel').onclick = function () { $('#asgForm').innerHTML = ''; };
@@ -420,11 +423,21 @@
       var d = {};
       $$('[data-due]').forEach(function (inp) { if (inp.value) d[inp.dataset.due] = inp.value.replace('T', ' '); });
       var payload = { id: $('#fId').value.trim(), term: $('#fTerm').value, lesson: $('#fLesson').value.trim(), title: $('#fTitle').value.trim(), file: $('#fFile').value.trim(),
-        full: +$('#fFull').value, required: $('#fReq').checked, due: d };
+        full: +$('#fFull').value, required: $('#fReq').checked, complete: $('#fComplete').checked, due: d };
       if (!payload.id || !payload.title || !payload.file) return UI.toast('กรอกรหัส ชื่อใบงาน และชื่อไฟล์ให้ครบ', 'err');
       busy(this, true, 'กำลังบันทึก...');
       try { await API.call('saveAssignment', payload); UI.toast('บันทึกใบงานแล้ว', 'ok'); switchTab('assign'); }
       catch (e) { UI.toast(e.message, 'err'); busy(this, false); }
+    };
+    if ($('#fDelete')) $('#fDelete').onclick = async function () {
+      if (!await UI.confirm('ลบใบงาน ' + esc(a.id + ' ' + a.title) + '?',
+        'ใบงานจะหายจากหน้านักเรียนและไม่นับคะแนนทันที<br>งานที่นักเรียนส่งแล้วยังเก็บไว้ในแท็บ 5_Submissions — ถ้าเพิ่มใบงานรหัสเดิมกลับมา คะแนนจะกลับมาด้วย', 'ลบใบงาน', 'btn-danger')) return;
+      busy(this, true, 'กำลังลบ...');
+      try {
+        var r = await API.call('deleteAssignment', { id: a.id });
+        UI.toast('ลบใบงาน ' + a.id + ' แล้ว' + (r.submissionsKept ? ' (เก็บงานที่ส่งแล้ว ' + r.submissionsKept + ' รายการไว้ในชีต)' : ''), 'ok');
+        switchTab('assign');
+      } catch (e) { UI.toast(e.message, 'err'); busy(this, false); }
     };
   }
 
@@ -547,7 +560,7 @@
   function drawList() {
     var G = S.grade, rows = gradeRows(), d = G.data;
     var sent = d.list.filter(function (s) { return s.submitted; });
-    var pend = sent.filter(function (s) { return s.teacher === null; });
+    var pend = d.assignment.complete ? [] : sent.filter(function (s) { return s.teacher === null; });
     var drafts = d.list.filter(function (s) { return s.draft; });
     $('#gList').innerHTML = '<div class="row-between" style="margin-bottom:10px"><b>' + esc(d.assignment.title) + '</b><span class="small muted">ส่งแล้ว ' + sent.length + '/' + d.list.length + ' · รอตรวจ ' + pend.length + ' · มีร่างยังไม่ส่ง ' + drafts.length + '</span></div>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + (G.room ? '' : '<th>ห้อง</th>') + '<th>เลขที่</th><th>ชื่อ</th><th>สถานะ</th><th class="num">อัตโนมัติ</th><th class="num">ครูให้</th></tr></thead><tbody>' +
@@ -555,7 +568,7 @@
         return '<tr class="clickable' + (i === G.idx ? ' sel' : '') + '" data-i="' + i + '">' + (G.room ? '' : '<td>' + esc(s.room) + '</td>') + '<td>' + esc(s.no) + '</td><td>' + esc(s.name) + '</td><td>' +
           (s.submitted ? '<span class="chip ' + (s.status === 'ส่งช้า' ? 'late' : 'done') + '">' + esc(s.status) + '</span>' + (s.note ? ' <span class="small muted" title="' + esc(s.note) + '">' + (/^นำเข้า/.test(s.note) ? 'นำเข้า' : 'ครูส่งแทน') + '</span>' : '') :
             s.draft ? '<span class="chip review">มีร่าง ' + s.draft.count + ' ข้อ</span>' : '<span class="chip todo">ยังไม่ส่ง</span>') + '</td>' +
-          '<td class="num">' + (s.submitted ? s.auto : '-') + '</td><td class="num">' + (s.teacher === null || s.teacher === undefined ? (s.submitted ? '<span style="color:var(--review)">รอตรวจ</span>' : '-') : '<b style="color:var(--gold)">' + s.teacher + '</b>') + '</td></tr>';
+          '<td class="num">' + (s.submitted ? s.auto : '-') + '</td><td class="num">' + (s.teacher === null || s.teacher === undefined ? (s.submitted ? (d.assignment.complete ? '<b style="color:var(--gold)">' + s.final + '</b>' : '<span style="color:var(--review)">รอตรวจ</span>') : '-') : '<b style="color:var(--gold)">' + s.teacher + '</b>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       (rows.length ? '' : '<p class="muted" style="text-align:center;padding:16px">ยังไม่มีนักเรียน' + (G.room ? 'ห้องนี้' : '') + 'ส่งใบงานนี้</p>');
     $('#gList tbody').onclick = function (e) { var tr = e.target.closest('[data-i]'); if (tr) { G.idx = +tr.dataset.i; drawList(); drawDetail(); } };
@@ -613,8 +626,8 @@
       '<p class="small muted">ส่งเมื่อ ' + UI.fmtDate(s.submittedAt) + ' · ' + esc(s.status) + (s.note ? ' · ' + esc(s.note) : '') + '</p></div>' +
       '<div class="row"><button class="btn btn-sm" id="gPrev">‹</button><button class="btn btn-sm" id="gNext">›</button></div></div>' +
       '<div style="margin:12px 0">' + qs + extra + '</div>' +
-      '<div class="ws-toolbar" style="position:sticky;bottom:12px"><span>อัตโนมัติ <b>' + s.auto + '</b></span>' +
-      '<label class="row">คะแนนรวมที่ให้ <input class="input" type="number" step="0.5" min="0" max="' + d.assignment.full + '" id="gScore" style="width:100px;min-height:40px" value="' + (s.teacher !== null ? s.teacher : s.auto) + '"> / ' + d.assignment.full + '</label>' +
+      '<div class="ws-toolbar" style="position:sticky;bottom:12px"><span>' + (d.assignment.complete ? 'คะแนนส่งงาน <b>' + d.assignment.full + '</b> <span class="small muted">(ถูก-ผิด ' + s.auto + ')</span>' : 'อัตโนมัติ <b>' + s.auto + '</b>') + '</span>' +
+      '<label class="row">คะแนนรวมที่ให้ <input class="input" type="number" step="0.5" min="0" max="' + d.assignment.full + '" id="gScore" style="width:100px;min-height:40px" value="' + (s.teacher !== null ? s.teacher : (s.final !== undefined ? s.final : s.auto)) + '"> / ' + d.assignment.full + '</label>' +
       '<span class="spacer"></span><button class="btn btn-sm btn-danger" id="gReopen">ให้ส่งใหม่</button><button class="btn btn-gold" id="gSave">' + icon('check') + ' บันทึก & ถัดไป</button></div>';
     $('#gPrev').onclick = function () { if (G.idx > 0) { G.idx--; drawList(); drawDetail(); } };
     $('#gNext').onclick = function () { if (G.idx < rows.length - 1) { G.idx++; drawList(); drawDetail(); } };
