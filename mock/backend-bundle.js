@@ -340,7 +340,7 @@ function apiSubmit_(lineId, p) {
     return {
       status: status,
       submittedAt: iso_(now),
-      autoScore: a.complete ? a.full : graded.score,
+      autoScore: a.complete ? a.full : Math.min(a.full || Infinity, round2_(graded.score * scaleOf_(a))),
       autoMax: graded.max,
       needsReview: graded.manual && !a.complete,
       full: a.full
@@ -494,9 +494,30 @@ function needsManual_(asgId) {
 }
 
 /** คะแนนที่ใช้จริง: ถ้าครูกรอก "คะแนนครูตรวจ" ใช้ค่านั้น ไม่งั้นใช้คะแนนอัตโนมัติ */
-/** คะแนนสุดท้าย: คะแนนครูตรวจ → ไม่มีก็ใช้คะแนนเต็ม (ใบงานแบบคะแนนส่งงาน) หรือคะแนนอัตโนมัติ */
+/** คะแนนเต็มตามเฉลย (รวมทุกข้อ ทั้งตรวจอัตโนมัติและครูตรวจ) · ไม่มีเฉลย = null */
+function keyTotal_(asgId) {
+  var key = (typeof ANSWER_KEYS !== 'undefined' && ANSWER_KEYS[asgId]) || null;
+  if (!key) return null;
+  var t = 0;
+  Object.keys(key).forEach(function (n) { t += Number(key[n].points) || 1; });
+  return t ? round2_(t) : null;
+}
+
+/**
+ * ตัวคูณแปลงคะแนนตามเฉลย → คะแนนเต็มที่ครูตั้ง (เช่น เฉลยเต็ม 19 ครูตั้งเต็ม 10 → ×10/19)
+ * 1 = ไม่ต้องแปลง (คะแนนเต็มตรงกับเฉลย / ไม่มีเฉลย)
+ */
+function scaleOf_(a) {
+  var kt = keyTotal_(a.id);
+  return kt && a.full && Math.abs(kt - a.full) > 1e-9 ? a.full / kt : 1;
+}
+
+/**
+ * คะแนนสุดท้าย (เต็มตามที่ครูตั้ง)
+ * คะแนนครูตรวจ (เก็บเป็นคะแนนเต็มตามที่ครูตั้งแล้ว) → คะแนนส่งงาน (เต็ม) → คะแนนอัตโนมัติ × ตัวคูณแปลง
+ */
 function finalScore_(sub, a) {
-  var v = sub.teacher !== null ? sub.teacher : (a && a.complete ? a.full : sub.auto);
+  var v = sub.teacher !== null ? sub.teacher : (a && a.complete ? a.full : sub.auto * (a ? scaleOf_(a) : 1));
   v = Number(v) || 0;
   if (a && a.full) v = Math.min(v, a.full);
   return round2_(Math.max(0, v));
@@ -518,6 +539,8 @@ function gradeOf_(percent) {
  * @param roomCodes รายการรหัสคาบของห้องที่เปิดไปแล้ว [{code, w(จำนวนคาบ)}]
  */
 function computeReport_(s, asgs, subsMap, attSet, roomCodes, now, weights) {
+  var asgById = {};
+  asgs.forEach(function (a) { asgById[a.id] = a; });
   var items = asgs.filter(function (a) { return appliesTo_(a, s.room); }).map(function (a) {
     var sub = subsMap[a.id];
     var due = dueFor_(a, s.room);
@@ -533,6 +556,11 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now, weights) {
       submittedAt: sub ? iso_(toDate_(sub.ts)) : null,
       pendingReview: !!(sub && sub.teacher === null && needsReview_(a))
     };
+  }).map(function (it) {
+    // คะแนนตามเฉลย (กรณีแปลงคะแนนเต็ม) เช่น 15/19 → 7.89/10
+    var a = asgById[it.id], f = a.complete ? 1 : scaleOf_(a);
+    if (f !== 1) { it.rawFull = keyTotal_(a.id); if (it.score !== null) it.rawScore = round2_(it.score / f); }
+    return it;
   });
 
   // เช็คชื่อ: นับเป็น "จำนวนคาบ" (รหัสคาบคู่ = 2 คาบ)
@@ -570,12 +598,15 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now, weights) {
     total = round2_(total);
   }
   var percent = max ? round2_(Math.min(100, total / max * 100)) : 0;
+  // ปัด .5 ขึ้น ครั้งเดียวตอนรวม (คะแนนแต่ละใบงาน/หมวดไม่ปัด) · ตัดเกรดจากร้อยละที่ปัดแล้ว
+  var percentRounded = Math.floor(percent + 0.5 + 1e-9);
+  var totalRounded = max === 100 ? percentRounded : Math.floor(total + 0.5 + 1e-9);
 
   var missing = items.filter(function (it) {
     return it.required && (it.state === 'overdue' || (it.state === 'todo' && !it.due));
   });
   // คะแนนรวม (ปัดเป็นจำนวนเต็ม) ลงท้ายด้วย 4 หรือ 9 → ขาดอีก 1 คะแนนจะขึ้นเกรดถัดไป (ครูพิจารณาจากการเข้าเรียน)
-  var r = Math.round(percent);
+  var r = percentRounded;
   var nearBoundary = r >= 49 && r <= 79 && r % 5 === 4;
   var works = items.filter(function (i) { return !i.offline; });
 
@@ -583,10 +614,10 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now, weights) {
     items: items,
     attendance: { attended: attended, issued: issued, score: attScore, max: attMax, percent: attPct, counted: !weights },
     weighted: !!weights, cats: cats, bonus: round2_(bonus),
-    total: total, max: max, percent: percent, nearBoundary: nearBoundary,
+    total: total, totalRounded: totalRounded, max: max, percent: percent, percentRounded: percentRounded, nearBoundary: nearBoundary,
     missingRequired: missing.map(function (m) { return { id: m.id, title: m.title }; }),
-    grade: missing.length ? 'ร' : gradeOf_(percent),
-    rawGrade: gradeOf_(percent),
+    grade: missing.length ? 'ร' : gradeOf_(percentRounded),
+    rawGrade: gradeOf_(percentRounded),
     counts: {
       all: works.length,
       done: works.filter(function (i) { return i.state === 'done'; }).length,
@@ -655,9 +686,10 @@ function rebuildMasterScores() {
     var catOrder = CATS.map(function (c) { return c.key; });
     asgs = asgs.slice().sort(function (x, y) { return catOrder.indexOf(x.cat) - catOrder.indexOf(y.cat); });
     var header = ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', w ? 'เข้าเรียน (%)' : 'คะแนนเช็คชื่อ (' + CONFIG.ATTENDANCE_FULL_SCORE + ')']
-      .concat(asgs.map(function (a) { return (w ? '[' + catLabel_(a.cat) + '] ' : '') + a.id + ' ' + a.title + ' (' + a.full + ')'; }))
+      .concat(asgs.map(function (a) { var kt = scaleOf_(a) !== 1 && !a.complete ? keyTotal_(a.id) : null;
+        return (w ? '[' + catLabel_(a.cat) + '] ' : '') + a.id + ' ' + a.title + ' (' + a.full + (kt ? ' แปลงจาก ' + kt : '') + ')'; }))
       .concat(w ? WEIGHTED_CATS.filter(function (k) { return w[k]; }).map(function (k) { return catLabel_(k) + ' (' + w[k] + ')'; }).concat(['คะแนนพิเศษ']) : [])
-      .concat(['คะแนนรวม', 'คะแนนเต็มที่ถึงกำหนด', 'ร้อยละ', 'จำนวนงานค้างบังคับ', 'เกรดสุทธิ'])
+      .concat(['คะแนนรวม', 'คะแนนรวม (ปัด .5 ขึ้น)', 'คะแนนเต็มที่ถึงกำหนด', 'ร้อยละ', 'ร้อยละ (ปัด)', 'จำนวนงานค้างบังคับ', 'เกรดสุทธิ'])
       .concat(w ? ['ลงท้าย 4/9 (พิจารณาจากการเข้าเรียน)'] : []);
     var rows = [['▶ ' + t.name + (t.sub ? ' · ' + t.sub : '') + ' (' + t.id + ')' + (t.open ? '' : ' [ปิดอยู่]')], header];
     studs.forEach(function (s) {
@@ -673,7 +705,7 @@ function rebuildMasterScores() {
         rep.cats.filter(function (c) { return c.weight; }).forEach(function (c) { row.push(c.active ? c.score : ''); });
         row.push(rep.bonus || '');
       }
-      row.push(rep.total, rep.max, rep.percent, rep.missingRequired.length, rep.grade);
+      row.push(rep.total, rep.totalRounded, rep.max, rep.percent, rep.percentRounded, rep.missingRequired.length, rep.grade);
       if (w) row.push(rep.nearBoundary ? 'ใช่' : '');
       rows.push(row);
     });
@@ -707,7 +739,7 @@ function admInit_() {
     rooms: Object.keys(rooms).sort().map(function (r) { return { room: r, count: rooms[r] }; }),
     terms: terms_(),
     assignments: assignments_().map(function (a) {
-      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, complete: a.complete, cat: a.cat, offline: a.offline, manual: needsReview_(a) };
+      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, complete: a.complete, cat: a.cat, offline: a.offline, keyTotal: keyTotal_(a.id), manual: needsReview_(a) };
     }),
     sheetUrl: ss_().getUrl(),
     attendanceFull: CONFIG.ATTENDANCE_FULL_SCORE,
@@ -880,7 +912,8 @@ function admSubmissions_(p) {
     return item;
   });
   return {
-    assignment: { id: a.id, title: a.title, lesson: a.lesson, full: a.full, file: a.file, due: a.due, required: a.required, complete: a.complete, offline: a.offline, cat: a.cat },
+    assignment: { id: a.id, title: a.title, lesson: a.lesson, full: a.full, file: a.file, due: a.due, required: a.required, complete: a.complete, offline: a.offline, cat: a.cat,
+      keyTotal: keyTotal_(a.id), scale: scaleOf_(a) },
     key: key,
     list: list
   };
@@ -889,6 +922,13 @@ function admSubmissions_(p) {
 function admSetScore_(p) {
   var a = findAssignment_(p.assignmentId);
   var id = str_(p.studentId);
+  // p.raw = คะแนนตามเฉลย (เช่น 16 จาก 19) → แปลงเป็นคะแนนเต็มที่ครูตั้งให้
+  if (p.raw !== undefined && p.raw !== '' && p.raw !== null) {
+    var kt = keyTotal_(a.id) || a.full;
+    var raw = Number(p.raw);
+    if (isNaN(raw) || raw < 0 || raw > kt) throw err_('BAD_INPUT', 'คะแนนต้องอยู่ระหว่าง 0 - ' + kt);
+    p.score = round2_(raw * scaleOf_(a));
+  }
   var score = p.score === '' || p.score === null || p.score === undefined ? '' : Number(p.score);
   if (score !== '' && (isNaN(score) || score < 0 || score > a.full)) throw err_('BAD_INPUT', 'คะแนนต้องอยู่ระหว่าง 0 - ' + a.full);
   return withLock_(function () {
@@ -922,10 +962,13 @@ function admImportScores_(p) {
   if (!lines.length) throw err_('BAD_INPUT', 'ยังไม่ได้วางข้อมูลคะแนน');
   if (lines.length > 3000) throw err_('BAD_INPUT', 'วางได้ครั้งละไม่เกิน 3,000 แถว');
   var overwrite = p.mode === 'overwrite';
+  // คะแนนเต็มในชีตเก่า (เช่น 19) → แปลงเป็นคะแนนเต็มที่ครูตั้ง (เช่น 10) · ไม่ระบุ = เต็มเท่ากัน
+  var srcFull = Number(p.srcFull) > 0 ? Number(p.srcFull) : a.full;
+  var conv = a.full && srcFull ? a.full / srcFull : 1;
   var studs = {};
   students_().forEach(function (s) { studs[s.id] = s; });
   var normId = function (v) { return str_(v).replace(/\s+/g, '').replace(/\.0+$/, ''); };
-  var parsed = {}, order = [], unknown = [], invalid = [], noScore = [], dup = [], ignored = 0;
+  var parsed = {}, rawOf = {}, order = [], unknown = [], invalid = [], noScore = [], dup = [], ignored = 0;
   lines.forEach(function (cells) {
     cells = (Array.isArray(cells) ? cells : [cells]).map(str_);
     var at = -1;
@@ -942,9 +985,10 @@ function admImportScores_(p) {
     }
     var s = studs[id];
     if (score === null) { noScore.push({ id: id, name: s.name, room: s.room }); return; }
-    if (score < 0 || score > a.full) { invalid.push({ id: id, name: s.name, room: s.room, raw: raw, reason: 'ต้องอยู่ระหว่าง 0 - ' + a.full }); return; }
+    if (score < 0 || score > srcFull) { invalid.push({ id: id, name: s.name, room: s.room, raw: raw, reason: 'ต้องอยู่ระหว่าง 0 - ' + srcFull }); return; }
     if (parsed[id]) dup.push(id); else order.push(id);
-    parsed[id] = round2_(score);
+    parsed[id] = round2_(score * conv);
+    rawOf[id] = score;
   });
 
   function plan() {
@@ -955,7 +999,7 @@ function admImportScores_(p) {
     var add = [], update = [], keep = [];
     order.forEach(function (id) {
       var s = studs[id], ex = existing[id];
-      var item = { id: id, name: s.name, room: s.room, no: s.no, score: parsed[id] };
+      var item = { id: id, name: s.name, room: s.room, no: s.no, score: parsed[id], raw: rawOf[id] };
       if (!ex) add.push(item);
       else {
         item.old = ex.teacher !== null ? ex.teacher : ex.auto;
@@ -966,9 +1010,9 @@ function admImportScores_(p) {
     return { add: add, update: update, keep: keep };
   }
   var out = function (pl, done) {
-    var strip = function (l) { return l.map(function (x) { return { id: x.id, name: x.name, room: x.room, no: x.no, score: x.score, old: x.old }; }); };
+    var strip = function (l) { return l.map(function (x) { return { id: x.id, name: x.name, room: x.room, no: x.no, score: x.score, raw: x.raw, old: x.old }; }); };
     return {
-      done: !!done, assignment: { id: a.id, title: a.title, full: a.full },
+      done: !!done, assignment: { id: a.id, title: a.title, full: a.full, keyTotal: keyTotal_(a.id) }, srcFull: srcFull,
       add: strip(pl.add), update: strip(pl.update), keep: strip(pl.keep),
       unknown: unknown, invalid: invalid, noScore: noScore, dup: dup, ignored: ignored
     };
@@ -1045,7 +1089,7 @@ function admSubmitFromDraft_(p) {
     sh_(SHEET.SUB).appendRow([draftTime, a.id, s.id, s.room, JSON.stringify(answers), graded.score, '', status, note]);
     deleteDraft_(a.id, s.id);
     SpreadsheetApp.flush();
-    return { studentId: s.id, status: status, submittedAt: iso_(draftTime), autoScore: a.complete ? a.full : graded.score, note: note };
+    return { studentId: s.id, status: status, submittedAt: iso_(draftTime), autoScore: a.complete ? a.full : Math.min(a.full || Infinity, round2_(graded.score * scaleOf_(a))), note: note };
   });
 }
 
@@ -1085,7 +1129,7 @@ function admClassReport_(p) {
     var rep = computeReport_(s, asgs, d.subsBy[s.id] || {}, d.attBy[s.id] || {}, codesFor_(d.codes, term, s.room), d.now, termWeights_(term));
     return {
       no: s.no, id: s.id, name: s.name, room: s.room, bound: !!s.lineId,
-      attendance: rep.attendance, total: rep.total, max: rep.max, percent: rep.percent,
+      attendance: rep.attendance, total: rep.total, totalRounded: rep.totalRounded, max: rep.max, percent: rep.percent, percentRounded: rep.percentRounded,
       weighted: rep.weighted, cats: rep.cats, bonus: rep.bonus, nearBoundary: rep.nearBoundary,
       traits: rep.items.filter(function (i) { return i.cat === 'trait'; }).map(function (i) { return { id: i.id, title: i.title, score: i.score, full: i.full }; }),
       grade: rep.grade, missing: rep.missingRequired.length, counts: rep.counts
