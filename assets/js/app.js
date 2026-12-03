@@ -206,7 +206,7 @@
 
   function renderHome() {
     var s = state.student, rep = state.report;
-    var upcoming = rep.items.filter(function (i) { return i.state === 'todo' || i.state === 'overdue'; })
+    var upcoming = works(rep).filter(function (i) { return i.state === 'todo' || i.state === 'overdue'; })
       .sort(function (a, b) { return (a.due ? new Date(a.due) : 9e15) - (b.due ? new Date(b.due) : 9e15); }).slice(0, 4);
     var hour = +new Date().toLocaleString('en-US', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false });
     var greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'ราตรีสวัสดิ์ใต้แสงดาว';
@@ -228,6 +228,9 @@
         '<div class="empty" style="padding:20px">' + icon('star') + '<p>เยี่ยมมาก! ส่งครบทุกภารกิจแล้ว</p></div>') + '</div>' +
       '</div>';
   }
+
+  /** เฉพาะใบงานที่ทำในระบบ (คะแนนสอบ/คะแนนนอกระบบแสดงเฉพาะหน้าผลการเรียน) */
+  function works(rep) { return (rep || state.report).items.filter(function (i) { return !i.offline; }); }
 
   function termLabel() {
     var t = curTerm();
@@ -319,7 +322,7 @@
   }
 
   function sidebarHTML(currentId) {
-    var groups = lessonsOf(state.report.items);
+    var groups = lessonsOf(works());
     return '<div class="ws-sidebar-head"><b class="row" style="font-family:var(--font-head)">' + icon('constellation') + ' แผนที่ภารกิจ</b>' +
       '<button class="btn btn-sm btn-ghost ws-toggle" data-close-sidebar aria-label="ปิด">' + icon('x') + '</button></div>' +
       (state.terms.length > 1 ? termBarHTML() : '') +
@@ -338,7 +341,7 @@
   }
 
   function renderWorksheets(id) {
-    var items = state.report.items;
+    var items = works();
     if (!items.length) {
       main.innerHTML = '<div class="view stack">' + termBarHTML() + '<div class="card empty">' + icon('moon') + '<h2>ยังไม่มีใบงาน</h2><p>ครูยังไม่ได้มอบหมายใบงานในรายวิชานี้</p></div></div>';
       return;
@@ -585,7 +588,7 @@
       if (f === 'sent') return it.state === 'done' || it.state === 'late';
       return it.state === f;
     };
-    var groups = lessonsOf(rep.items.filter(match));
+    var groups = lessonsOf(works(rep).filter(match));
     main.innerHTML = '<div class="view stack">' + termBarHTML() +
       '<div class="row-between"><div><p class="eyebrow">Mission Control · ' + termLabel() + '</p><h1 style="margin:0">ติดตามงาน ' + esc(state.student.room) + '</h1></div>' +
       '<button class="btn btn-sm" id="btnRefresh">' + icon('refresh') + ' อัปเดต</button></div>' +
@@ -610,12 +613,42 @@
     main.innerHTML = UI.loadingHTML('กำลังคำนวณวงโคจรคะแนน...');
     try { await refresh(); } catch (e) { UI.toast(e.message, 'err'); }
     if (!state.report) return noTermHTMLRender();
-    var rep = state.report, isR = rep.grade === 'ร';
-    var rows = rep.items.map(function (it) {
-      return '<tr><td>' + esc(it.title) + (it.required ? ' <span class="badge-req">บังคับ</span>' : '') + '<br>' +
-        UI.stateChip(it.state) + (it.pendingReview ? ' <span class="chip review">รอครูตรวจ</span>' : '') + '</td>' +
+    var rep = state.report, isR = rep.grade === 'ร', W = rep.weighted;
+    var CAT_LABEL = { pre: 'ก่อนกลางภาค', mid: 'สอบกลางภาค', post: 'หลังกลางภาค', final: 'สอบปลายภาค', trait: 'จิตพิสัย/คุณลักษณะ', bonus: 'คะแนนพิเศษ' };
+    var CAT_ORDER = ['pre', 'mid', 'post', 'final', 'bonus', 'trait'];
+    function chipOf(it) {
+      if (it.offline) return it.score === null ? '<span class="chip todo">รอประกาศคะแนน</span>' : '<span class="chip done">ประกาศคะแนนแล้ว</span>';
+      return UI.stateChip(it.state) + (it.pendingReview ? ' <span class="chip review">รอครูตรวจ</span>' : '');
+    }
+    function rowOf(it) {
+      return '<tr><td>' + esc(it.title) + (it.required ? ' <span class="badge-req">บังคับ</span>' : '') + '<br>' + chipOf(it) + '</td>' +
         '<td class="num">' + (it.score === null ? '-' : it.score) + '</td><td class="num">' + it.full + '</td></tr>';
-    }).join('');
+    }
+    var detail;
+    if (W) {
+      // จัดกลุ่มตามหมวดคะแนน
+      detail = CAT_ORDER.map(function (k) {
+        var list = rep.items.filter(function (i) { return i.cat === k; });
+        if (!list.length) return '';
+        var c = (rep.cats || []).filter(function (x) { return x.key === k; })[0];
+        var head = c ? CAT_LABEL[k] + ' <span class="muted small">(สัดส่วน ' + c.weight + ' คะแนน)</span>' :
+          k === 'trait' ? CAT_LABEL[k] + ' <span class="muted small">(ไม่นำมาคิดเกรด)</span>' : CAT_LABEL[k] + ' <span class="muted small">(บวกเพิ่ม)</span>';
+        return '<tr class="cat-row"><td colspan="3">' + head + '</td></tr>' + list.map(rowOf).join('');
+      }).join('');
+    } else {
+      detail = '<tr><td>คะแนนเช็คชื่อ (มา ' + rep.attendance.attended + '/' + rep.attendance.issued + ' คาบ)</td><td class="num">' + rep.attendance.score + '</td><td class="num">' + rep.attendance.max + '</td></tr>' +
+        rep.items.map(rowOf).join('');
+    }
+    var catCard = !W ? '' : '<div class="card"><div class="card-title">' + icon('trophy') + '<h3>คะแนนตามสัดส่วน</h3></div>' +
+      '<div class="cat-grid">' + rep.cats.filter(function (c) { return c.weight; }).map(function (c) {
+        var pct = c.active ? Math.min(100, c.score / c.weight * 100) : 0;
+        return '<div class="cat-tile' + (c.active ? '' : ' wait') + '"><small>' + esc(c.label) + '</small>' +
+          '<b>' + (c.active ? c.score : '-') + ' <span>/ ' + c.weight + '</span></b>' +
+          '<div class="cat-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<small class="muted">' + (c.active ? 'ได้ ' + c.earned + ' จาก ' + c.full + ' คะแนน' : 'ยังไม่มีคะแนน') + '</small></div>';
+      }).join('') + '</div>' +
+      (rep.bonus ? '<p class="small" style="margin-top:10px">' + icon('sparkle') + ' คะแนนพิเศษ +' + rep.bonus + '</p>' : '') + '</div>';
+    var att = rep.attendance;
     main.innerHTML = '<div class="view stack">' + termBarHTML() +
       '<div><p class="eyebrow">Report Card · ' + termLabel() + '</p><h1>ผลการเรียน</h1></div>' +
       (isR ? '<div class="alert">' + icon('alert') + '<div><b>ผลการเรียน "ร" — ยังส่งงานบังคับไม่ครบ</b><br>ส่งงานต่อไปนี้เพื่อปลดล็อกเกรด (ส่งช้าได้):<br>' +
@@ -626,15 +659,17 @@
       '<div class="grade-center"><div><div class="muted small">เกรดสุทธิ</div><div class="grade-value' + (isR ? ' r' : '') + '">' + esc(rep.grade) + '</div>' +
       '<div class="mono" style="color:var(--nebula)">' + rep.percent.toFixed(2) + '%</div></div></div></div>' +
       '<div><h2>คะแนนสะสม ' + rep.total + ' / ' + rep.max + '</h2>' +
-      '<p class="muted small">คิดจากงานและคาบเรียนที่เกิดขึ้นถึงปัจจุบัน · เกณฑ์: 80↑=4 · 75=3.5 · 70=3 · 65=2.5 · 60=2 · 55=1.5 · 50=1 · ต่ำกว่า 50=0</p>' +
-      '<div class="grid grid-2"><div class="tile" style="padding:14px"><small>เช็คชื่อ</small><b>' + rep.attendance.score + ' / ' + rep.attendance.max + '</b><small>มา ' + rep.attendance.attended + '/' + rep.attendance.issued + ' คาบ</small></div>' +
+      (W && rep.max < 100 ? '<p class="small" style="color:var(--gold)">คิดจากส่วนที่มีคะแนนแล้ว ' + rep.max + ' จาก 100 คะแนน · ส่วนที่ยังไม่ประกาศ (เช่น สอบ) ยังไม่นำมาคิด</p>' : '') +
+      '<p class="muted small">เกณฑ์: 80↑=4 · 75=3.5 · 70=3 · 65=2.5 · 60=2 · 55=1.5 · 50=1 · ต่ำกว่า 50=0</p>' +
+      '<div class="grid grid-2"><div class="tile" style="padding:14px"><small>' + (W ? 'การเข้าเรียน' : 'เช็คชื่อ') + '</small><b>' +
+        (W ? att.percent.toFixed(0) + '%' : att.score + ' / ' + att.max) + '</b><small>มา ' + att.attended + '/' + att.issued + ' คาบ</small></div>' +
       '<div class="tile" style="padding:14px"><small>ใบงานที่ส่ง</small><b>' + (rep.counts.done + rep.counts.late) + ' / ' + rep.counts.all + '</b><small>ส่งช้า ' + rep.counts.late + ' · ค้าง ' + (rep.counts.todo + rep.counts.overdue) + '</small></div></div></div>' +
-      '</div></div>' +
+      '</div></div>' + catCard +
       '<div class="card"><div class="card-title">' + icon('list') + '<h3>รายละเอียดคะแนน</h3></div>' +
       '<table class="score-table"><thead><tr><th>รายการ</th><th class="num">ได้</th><th class="num">เต็ม</th></tr></thead><tbody>' +
-      '<tr><td>คะแนนเช็คชื่อ (มา ' + rep.attendance.attended + '/' + rep.attendance.issued + ' คาบ)</td><td class="num">' + rep.attendance.score + '</td><td class="num">' + rep.attendance.max + '</td></tr>' +
-      rows + '</tbody><tfoot><tr><td>รวม</td><td class="num">' + rep.total + '</td><td class="num">' + rep.max + '</td></tr></tfoot></table>' +
-      '<p class="small muted" style="margin-top:10px">งานที่ยังไม่ส่งนับเป็น 0 คะแนน · คะแนนงานที่ "รอครูตรวจ" อาจเปลี่ยนแปลง</p></div>' +
+      detail + '</tbody>' + (W ? '' : '<tfoot><tr><td>รวม</td><td class="num">' + rep.total + '</td><td class="num">' + rep.max + '</td></tr></tfoot>') + '</table>' +
+      '<p class="small muted" style="margin-top:10px">ใบงานที่ยังไม่ส่งนับเป็น 0 คะแนน · คะแนนงานที่ "รอครูตรวจ" อาจเปลี่ยนแปลง' +
+        (W ? ' · คะแนนแต่ละหมวดย่อ/ขยายตามสัดส่วน (เช่น ได้ 8 จาก 10 ในหมวด 30 คะแนน = 24)' : '') + '</p></div>' +
       '</div>';
   }
 

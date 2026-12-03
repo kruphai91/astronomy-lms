@@ -503,3 +503,21 @@ a { color: var(--nebula); text-decoration: none; }
 .term-row { display: grid; grid-template-columns: 70px 1fr 1fr auto; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .term-row:first-child { border-top: 0; }
 @media (max-width: 700px) { .term-pill { min-width: 0; flex: 1; } .term-row { grid-template-columns: 1fr auto; } }
+
+/* ===== คะแนนตามสัดส่วน (ก่อนกลางภาค / กลางภาค / หลังกลางภาค / ปลายภาค) ===== */
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.cat-tile { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(11,15,25,.45); }
+.cat-tile > small:first-child { color: var(--text-dim); }
+.cat-tile b { font-family: var(--font-head); font-size: 1.5rem; color: var(--gold); }
+.cat-tile b span { font-size: .9rem; color: var(--text-dim); font-weight: 500; }
+.cat-tile.wait b { color: var(--text-dim); }
+.cat-bar { height: 6px; border-radius: 99px; background: rgba(148,163,184,.15); overflow: hidden; }
+.cat-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--nebula), var(--galaxy)); border-radius: 99px; }
+.score-table tr.cat-row td { padding-top: 16px; font-family: var(--font-head); font-weight: 600; color: var(--nebula); border-bottom: 1px solid var(--line-strong); }
+.chip.near { background: rgba(251,191,36,.14); border-color: rgba(251,191,36,.45); color: #fde68a; }
+.weights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: end; }
+.weights > .small:first-child, .weights [data-wsum] { grid-column: 1 / -1; }
+.weights label { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.weights label small { color: var(--text-dim); font-size: .75rem; }
+.weights .input { min-height: 36px; padding: 6px 8px; text-align: center; }
+#ovBody .tbl td.num { white-space: nowrap; }
