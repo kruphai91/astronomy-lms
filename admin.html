@@ -9,11 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/cosmos.css?v=10">
+<link rel="stylesheet" href="assets/css/cosmos.css?v=11">
 <style>
   .adm-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 18px; }
   .adm-tabs button { flex: none; display: flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-dim); font: inherit; cursor: pointer; }
   .adm-tabs button.active { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.5); color: var(--nebula); }
+  @media (min-width: 600px) { .adm-tabs { flex-wrap: wrap; overflow: visible; } }
   .tbl-wrap { overflow-x: auto; }
   .tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
   .tbl th, .tbl td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
