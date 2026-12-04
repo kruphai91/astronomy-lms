@@ -33,7 +33,8 @@ var SHEET = {
   SUB: '5_Submissions',
   MASTER: '6_Master_Scores',
   DRAFT: '7_Drafts',
-  TERMS: '8_Terms'
+  TERMS: '8_Terms',
+  MAT: '9_Materials'
 };
 
 var HEADERS = {
@@ -47,6 +48,7 @@ var HEADERS = {
   '6_Master_Scores': ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'คะแนนเช็คชื่อ',
     '(ใบงาน 1..N สร้างอัตโนมัติ)', 'คะแนนรวม', 'จำนวนงานค้างบังคับ', 'เกรดสุทธิ'],
   '7_Drafts': ['บันทึกล่าสุด', 'รหัสใบงาน', 'เลขประจำตัว', 'ชั้น/ห้อง', 'JSON_คำตอบ', 'จำนวนข้อที่ตอบ'],
+  '9_Materials': ['รหัส', 'รหัสเทอม', 'บทเรียน', 'ชื่อเอกสาร', 'ประเภท (pdf/slides/video/link)', 'ลิงก์ (Google Drive / Slides / OneDrive / YouTube)', 'รายละเอียด', 'แสดงให้นักเรียน (TRUE/FALSE)', 'ลำดับ'],
   '8_Terms': ['รหัสเทอม', 'ชื่อรายวิชา', 'ชั้น/ภาคเรียน', 'บทเรียน (คั่นด้วย |)', 'เปิดให้นักเรียนเห็น (TRUE/FALSE)', 'สัดส่วนคะแนน (JSON)']
 };
 
@@ -58,7 +60,8 @@ var C = {
   ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6, TERM: 7, COMPLETE: 8, CAT: 9 },
   SUB: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, AUTO: 5, TEACHER: 6, STATUS: 7, NOTE: 8 },
   DRAFT: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, COUNT: 5 },
-  TERM: { ID: 0, NAME: 1, SUB: 2, LESSONS: 3, OPEN: 4, WEIGHTS: 5 }
+  TERM: { ID: 0, NAME: 1, SUB: 2, LESSONS: 3, OPEN: 4, WEIGHTS: 5 },
+  MAT: { ID: 0, TERM: 1, LESSON: 2, TITLE: 3, TYPE: 4, URL: 5, DESC: 6, SHOW: 7, ORDER: 8 }
 };
 
 var CONFIG = {
@@ -145,7 +148,8 @@ var STUDENT_ACTIONS = {
   dashboard: apiDashboard_,
   worksheet: apiWorksheet_,
   submit: apiSubmit_,
-  saveDraft: apiSaveDraft_
+  saveDraft: apiSaveDraft_,
+  materials: apiMaterials_
 };
 
 var ADMIN_ACTIONS = {
@@ -163,6 +167,9 @@ var ADMIN_ACTIONS = {
   resetLine: admResetLine_,
   classReport: admClassReport_,
   saveTerm: admSaveTerm_,
+  adminMaterials: admMaterials_,
+  saveMaterial: admSaveMaterial_,
+  deleteMaterial: admDeleteMaterial_,
   deleteAssignment: admDeleteAssignment_,
   importScores: admImportScores_,
   promote: admPromote_,
@@ -1184,6 +1191,114 @@ function admPromote_(p) {
   });
 }
 
+/* ------------------------------ เอกสารประกอบการสอน (9_Materials) ------------------------------
+ * ไฟล์จริงอยู่ใน Google Drive / Google Slides / OneDrive / YouTube — ชีตเก็บแค่ลิงก์
+ * ประเภท: pdf (เอกสารดาวน์โหลด) · slides (สไลด์โต้ตอบ) · video (คลิป) · link (ลิงก์อื่น ๆ)
+ */
+var MAT_TYPES = ['pdf', 'slides', 'video', 'link'];
+
+function matType_(v) {
+  v = str_(v).toLowerCase();
+  if (MAT_TYPES.indexOf(v) >= 0) return v;
+  if (/สไลด์|ppt|slide/.test(v)) return 'slides';
+  if (/วิดีโอ|วีดีโอ|คลิป|video|อนิเมชัน/.test(v)) return 'video';
+  if (/ลิงก์|link|เว็บ/.test(v)) return 'link';
+  return 'pdf';
+}
+
+function materials_() {
+  var cached = cacheGetJSON_('mat');
+  if (cached) return cached;
+  var sh = ss_().getSheetByName(SHEET.MAT);
+  var list = [];
+  if (sh && sh.getLastRow() > 1) {
+    var def = defaultTermId_();
+    list = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().map(function (r, i) {
+      var show = r[C.MAT.SHOW];
+      return {
+        id: str_(r[C.MAT.ID]), term: str_(r[C.MAT.TERM]) || def, lesson: str_(r[C.MAT.LESSON]), title: str_(r[C.MAT.TITLE]),
+        type: matType_(r[C.MAT.TYPE]), url: str_(r[C.MAT.URL]), desc: str_(r[C.MAT.DESC]),
+        show: show === '' ? true : bool_(show), order: Number(r[C.MAT.ORDER]) || (i + 1) * 10
+      };
+    }).filter(function (m) { return m.id && m.url; });
+    list.sort(function (a, b) { return a.order - b.order; });
+  }
+  cachePutJSON_('mat', list, CONFIG.ASG_CACHE_SEC);
+  return list;
+}
+
+/** นักเรียน: เอกสารของรายวิชาที่เปิดอยู่ (เฉพาะที่ครูตั้งให้แสดง) */
+function apiMaterials_(lineId) {
+  requireStudent_(lineId);
+  var open = {};
+  terms_().forEach(function (t) { if (t.open) open[t.id] = true; });
+  return materials_().filter(function (m) { return m.show && open[m.term]; }).map(function (m) {
+    return { id: m.id, term: m.term, lesson: m.lesson, title: m.title, type: m.type, url: m.url, desc: m.desc };
+  });
+}
+
+function admMaterials_(p) {
+  var term = str_(p.term);
+  return materials_().filter(function (m) { return !term || m.term === term; });
+}
+
+function admSaveMaterial_(p) {
+  var title = str_(p.title), url = str_(p.url);
+  if (!title) throw err_('BAD_INPUT', 'กรุณาใส่ชื่อเอกสาร');
+  if (!url) throw err_('BAD_INPUT', 'กรุณาวางลิงก์ไฟล์');
+  // รับโค้ดฝัง <iframe src="..."> ได้ → เก็บเฉพาะ src
+  var m = url.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i);
+  if (m) url = m[1].replace(/&amp;/g, '&');
+  if (!/^https?:\/\//i.test(url) && !/^[\w\-.\/%]+\.(pdf|mp4|webm|jpg|png)$/i.test(url)) throw err_('BAD_INPUT', 'ลิงก์ต้องขึ้นต้นด้วย https://');
+  return withLock_(function () {
+    var sh = ss_().getSheetByName(SHEET.MAT) || (function () {
+      var x = ss_().insertSheet(SHEET.MAT);
+      var h = HEADERS[SHEET.MAT];
+      x.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#111827').setFontColor('#38BDF8');
+      x.setFrozenRows(1);
+      return x;
+    })();
+    var v = sh.getDataRange().getValues();
+    var id = str_(p.id), at = -1, maxOrder = 0;
+    for (var i = 1; i < v.length; i++) {
+      maxOrder = Math.max(maxOrder, Number(v[i][C.MAT.ORDER]) || 0);
+      if (id && str_(v[i][C.MAT.ID]) === id) at = i + 1;
+    }
+    var cur = at > 0 ? v[at - 1] : null;
+    if (!id) id = 'M' + fmtLocal_(new Date()).replace(/\D/g, '').substring(2) + Math.floor(Math.random() * 90 + 10);
+    var row = [id,
+      p.term !== undefined ? termIdOrDefault_(p.term) : (cur ? cur[1] : defaultTermId_()),
+      p.lesson !== undefined ? str_(p.lesson) : (cur ? cur[2] : ''),
+      title, matType_(p.type !== undefined ? p.type : (cur ? cur[4] : 'pdf')), url,
+      p.desc !== undefined ? str_(p.desc) : (cur ? cur[6] : ''),
+      p.show !== undefined ? !!p.show : (cur ? bool_(cur[7]) || cur[7] === '' : true),
+      p.order !== undefined && p.order !== '' ? Number(p.order) : (cur ? cur[8] : maxOrder + 10)];
+    if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]);
+    else sh.appendRow(row);
+    SpreadsheetApp.flush();
+    clearCaches_();
+    return { id: id, created: at < 0 };
+  });
+}
+
+function admDeleteMaterial_(p) {
+  var id = str_(p.id);
+  return withLock_(function () {
+    var sh = ss_().getSheetByName(SHEET.MAT);
+    if (!sh) throw err_('NOT_FOUND', 'ไม่พบเอกสาร');
+    var v = sh.getDataRange().getValues();
+    for (var i = v.length - 1; i >= 1; i--) {
+      if (str_(v[i][C.MAT.ID]) === id) {
+        sh.deleteRow(i + 1);
+        SpreadsheetApp.flush();
+        clearCaches_();
+        return { id: id, deleted: true };
+      }
+    }
+    throw err_('NOT_FOUND', 'ไม่พบเอกสาร ' + id);
+  });
+}
+
 /* ------------------------------ ตัวช่วยอ่านข้อมูล ------------------------------ */
 
 function students_() {
@@ -1598,7 +1713,7 @@ function cachePutJSON_(key, obj, ttl) {
 
 function clearCaches_() {
   var c = CacheService.getScriptCache();
-  c.removeAll(['students:n', 'asg:n', 'terms:n']);
+  c.removeAll(['students:n', 'asg:n', 'terms:n', 'mat:n']);
 }
 
 /* ------------------------------ เมนู/ติดตั้ง ------------------------------ */
@@ -1616,7 +1731,7 @@ function onOpen() {
 function onEdit(e) {
   try {
     var n = e && e.range && e.range.getSheet().getName();
-    if (n === SHEET.STUDENTS || n === SHEET.ASG || n === SHEET.TERMS) clearCaches_();
+    if (n === SHEET.STUDENTS || n === SHEET.ASG || n === SHEET.TERMS || n === SHEET.MAT) clearCaches_();
   } catch (x) { /* ignore */ }
 }
 
@@ -1639,7 +1754,7 @@ function installTriggers() {
  */
 function setup() {
   var ss = ss_();
-  var textCols = { '1_Students': [2], '3_Attendance': [2], '5_Submissions': [3], '6_Master_Scores': [1], '2_CheckIn_Codes': [1], '7_Drafts': [3], '8_Terms': [1] };
+  var textCols = { '1_Students': [2], '3_Attendance': [2], '5_Submissions': [3], '6_Master_Scores': [1], '2_CheckIn_Codes': [1], '7_Drafts': [3], '8_Terms': [1], '9_Materials': [1] };
   Object.keys(HEADERS).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) {

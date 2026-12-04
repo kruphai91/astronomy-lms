@@ -15,7 +15,7 @@
   var TABS = [
     ['overview', 'trophy', 'ภาพรวมคะแนน'], ['checkin', 'checkin', 'เช็คชื่อ'],
     ['assign', 'book', 'ใบงาน & กำหนดส่ง'], ['grade', 'edit', 'ตรวจงาน'], ['students', 'users', 'นักเรียน / LINE'],
-    ['terms', 'planet', 'ภาคเรียน']
+    ['docs', 'telescope', 'เอกสาร'], ['terms', 'planet', 'ภาคเรียน']
   ];
 
   /* ============================ เข้าสู่ระบบ ============================ */
@@ -94,6 +94,103 @@
       S.grade.asg = ''; S.grade.data = null;
       renderTermBar();
       switchTab(S.tab === 'terms' ? 'terms' : S.tab);
+    };
+  }
+
+  /* ============================ เอกสารประกอบการสอน ============================ */
+  var MAT_TYPE = { pdf: ['book', 'PDF ดาวน์โหลด'], slides: ['telescope', 'สไลด์ (โต้ตอบ/อนิเมชัน)'], video: ['rocket', 'คลิปวิดีโอ'], link: ['constellation', 'ลิงก์อื่น ๆ'] };
+  var MAT_HELP = {
+    pdf: 'Google Drive: อัปโหลด PDF → คลิกขวา → แชร์ → "ทุกคนที่มีลิงก์" ดูได้ → คัดลอกลิงก์',
+    slides: 'PowerPoint บนเว็บ (OneDrive/Microsoft 365): เปิดไฟล์ → แชร์ → ฝัง (Embed) → คัดลอกโค้ดฝังทั้งหมดมาวาง · หรือ Google Slides: ไฟล์ → แชร์ → เผยแพร่ไปยังเว็บ → คัดลอกลิงก์',
+    video: 'Google Drive (แชร์ "ทุกคนที่มีลิงก์") หรือ YouTube (ตั้งเป็น "ไม่เป็นสาธารณะ" ได้)',
+    link: 'ลิงก์เว็บไซต์ใดก็ได้ เช่น แบบจำลอง NASA, Stellarium Web'
+  };
+  async function tabDocs(pane) {
+    pane.innerHTML = '<div class="card"><div class="empty"><span class="spinner"></span></div></div>';
+    var list;
+    try { list = await API.call('adminMaterials', { term: S.term }); } catch (e) { pane.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; return; }
+    var plan = (curTerm() || {}).lessons || [], lessons = plan.slice();
+    list.forEach(function (m) { if (lessons.indexOf(m.lesson) < 0) lessons.push(m.lesson); });
+    pane.innerHTML = '<div class="card"><div class="row-between" style="margin-bottom:12px"><h3 style="margin:0">เอกสาร ' + esc((curTerm() || {}).name || '') + ' (' + list.length + ')</h3>' +
+      '<button class="btn btn-primary btn-sm" id="newMat">' + icon('plus') + ' เพิ่มเอกสาร</button></div>' +
+      '<p class="small muted">ไฟล์จริงเก็บใน Google Drive / OneDrive / YouTube — ที่นี่เก็บแค่ลิงก์ · นักเรียนเห็นเฉพาะรายการที่ "แสดง" ของรายวิชาที่เปิดอยู่ · ห้ามใส่ไฟล์เฉลย</p>' +
+      '<div id="matList">' +
+      (list.length ? lessons.filter(function (l) { return list.some(function (m) { return m.lesson === l; }); }).map(function (l) {
+        return '<h4 class="mat-lesson">' + esc(l || 'ไม่ระบุบท') + '</h4><div class="tbl-wrap"><table class="tbl"><tbody>' +
+          list.filter(function (m) { return m.lesson === l; }).map(function (m) {
+            var t = MAT_TYPE[m.type] || MAT_TYPE.link;
+            return '<tr' + (m.show ? '' : ' class="muted"') + '><td style="width:44px">' + icon(t[0]) + '</td><td><b>' + esc(m.title) + '</b><br><small class="muted">' + t[1] + (m.desc ? ' · ' + esc(m.desc) : '') + '</small></td>' +
+              '<td class="num" style="white-space:nowrap">' + (m.show ? '<span class="chip plain done">แสดง</span>' : '<span class="chip plain todo">ซ่อน</span>') + '</td>' +
+              '<td class="num" style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-toggle="' + esc(m.id) + '">' + (m.show ? 'ซ่อน' : 'แสดง') + '</button>' +
+              '<button class="btn btn-sm btn-ghost" data-medit="' + esc(m.id) + '">' + icon('edit') + ' แก้ไข</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }).join('') : '<div class="empty">' + icon('telescope') + '<p>ยังไม่มีเอกสารในรายวิชานี้ — กด "เพิ่มเอกสาร"</p></div>') + '</div></div>' +
+      '<div id="matForm"></div>';
+    $('#newMat').onclick = function () { matForm(null, lessons); };
+    $('#matList').onclick = async function (e) {
+      var b = e.target.closest('[data-medit],[data-toggle]');
+      if (!b) return;
+      var m = list.filter(function (x) { return x.id === (b.dataset.medit || b.dataset.toggle); })[0];
+      if (b.dataset.medit) return matForm(m, lessons);
+      busy(b, true, '...');
+      try { await API.call('saveMaterial', { id: m.id, title: m.title, url: m.url, show: !m.show }); UI.toast(m.show ? 'ซ่อนแล้ว' : 'แสดงให้นักเรียนแล้ว', 'ok'); switchTab('docs'); }
+      catch (x) { UI.toast(x.message, 'err'); busy(b, false); }
+    };
+  }
+
+  function matForm(m, lessons) {
+    var isNew = !m;
+    m = m || { id: '', term: S.term, lesson: lessons[0] || '', title: '', type: 'pdf', url: '', desc: '', show: true, order: '' };
+    var box = $('#matForm');
+    box.innerHTML = '<div class="card" style="margin-top:16px;border-color:rgba(56,189,248,.45)"><div class="card-title">' + icon(isNew ? 'plus' : 'edit') + '<h3>' + (isNew ? 'เพิ่มเอกสาร' : 'แก้ไขเอกสาร') + '</h3></div>' +
+      '<div class="grid grid-2">' +
+      '<label class="field"><span>รายวิชา</span><select class="input" id="mTerm">' + (S.init.terms || []).map(function (t) {
+        return '<option value="' + esc(t.id) + '"' + (t.id === m.term ? ' selected' : '') + '>' + esc(t.name + (t.sub ? ' · ' + t.sub : '')) + '</option>';
+      }).join('') + '</select></label>' +
+      '<label class="field"><span>บทเรียน</span><input class="input" id="mLesson" list="mLessons" value="' + esc(m.lesson) + '"><datalist id="mLessons">' +
+        lessons.map(function (l) { return '<option value="' + esc(l) + '">'; }).join('') + '</datalist></label>' +
+      '<label class="field"><span>ประเภท</span><select class="input" id="mType">' + Object.keys(MAT_TYPE).map(function (k) {
+        return '<option value="' + k + '"' + (k === m.type ? ' selected' : '') + '>' + MAT_TYPE[k][1] + '</option>';
+      }).join('') + '</select></label>' +
+      '<label class="field"><span>ชื่อเอกสาร</span><input class="input" id="mTitle" value="' + esc(m.title) + '" placeholder="เอกสารประกอบการสอน ระบบสุริยะ"></label></div>' +
+      '<label class="field"><span>ลิงก์ไฟล์ หรือโค้ดฝัง (Embed)</span><textarea class="input" id="mUrl" rows="2" placeholder="https://drive.google.com/file/d/...">' + esc(m.url) + '</textarea>' +
+        '<small class="muted" id="mHelp"></small></label>' +
+      '<div class="grid grid-2"><label class="field"><span>รายละเอียด (ไม่ใส่ก็ได้)</span><input class="input" id="mDesc" value="' + esc(m.desc) + '" placeholder="27 หน้า · อ่านก่อนเรียนคาบที่ 1"></label>' +
+      '<label class="field"><span>ลำดับ (น้อยขึ้นก่อน)</span><input class="input" type="number" id="mOrder" value="' + esc(m.order) + '" placeholder="อัตโนมัติ"></label></div>' +
+      '<label class="field switch"><input type="checkbox" id="mShow"' + (m.show ? ' checked' : '') + '><span style="margin:0">แสดงให้นักเรียน</span></label>' +
+      '<div id="mPrev" class="mat-prev"></div>' +
+      '<div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn btn-ghost" id="mCancel">ยกเลิก</button>' +
+        (isNew ? '' : '<button class="btn btn-danger btn-sm" id="mDel">' + icon('x') + ' ลบ</button>') +
+        '<span class="spacer"></span><button class="btn" id="mTest">' + icon('telescope') + ' ทดลองเปิด</button>' +
+        '<button class="btn btn-primary" id="mSave">' + icon('save') + ' บันทึก</button></div></div>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var help = function () { $('#mHelp').textContent = MAT_HELP[$('#mType').value]; };
+    $('#mType').onchange = help; help();
+    var url = function () {
+      var v = $('#mUrl').value.trim(), f = v.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i);
+      return f ? f[1].replace(/&amp;/g, '&') : v;
+    };
+    $('#mTest').onclick = function () {
+      var md = UI.media(url());
+      if (!md.url) return UI.toast('วางลิงก์ก่อน', 'err');
+      $('#mPrev').innerHTML = (md.embeddable ? '' : '<div class="alert warn" style="margin-bottom:8px">' + icon('alert') + '<div>ลิงก์นี้เป็นลิงก์แชร์ธรรมดา เปิดในหน้าเว็บไม่ได้ — ใช้เมนู "ฝัง (Embed)" ของ OneDrive/PowerPoint แล้วคัดลอกโค้ดมาวาง</div></div>') +
+        (md.video ? '<video src="' + esc(md.video) + '" controls playsinline></video>' : '<div class="mat-prev-frame"><iframe src="' + esc(md.embed) + '" allow="autoplay; fullscreen" allowfullscreen></iframe></div>') +
+        '<p class="small muted">ถ้าตรงนี้ขึ้น "ต้องขอสิทธิ์" หรือว่างเปล่า แปลว่ายังไม่ได้แชร์ไฟล์เป็น "ทุกคนที่มีลิงก์"</p>';
+    };
+    $('#mCancel').onclick = function () { box.innerHTML = ''; };
+    $('#mSave').onclick = async function () {
+      var payload = { id: m.id, term: $('#mTerm').value, lesson: $('#mLesson').value.trim(), type: $('#mType').value, title: $('#mTitle').value.trim(),
+        url: url(), desc: $('#mDesc').value.trim(), order: $('#mOrder').value, show: $('#mShow').checked };
+      if (!payload.title || !payload.url) return UI.toast('ใส่ชื่อเอกสารและลิงก์ให้ครบ', 'err');
+      busy(this, true, 'บันทึก...');
+      try { await API.call('saveMaterial', payload); UI.toast('บันทึกเอกสารแล้ว', 'ok'); switchTab('docs'); }
+      catch (e) { UI.toast(e.message, 'err'); busy(this, false); }
+    };
+    if ($('#mDel')) $('#mDel').onclick = async function () {
+      if (!await UI.confirm('ลบ "' + esc(m.title) + '" ?', 'เอาออกจากหน้าเว็บทันที · ไฟล์ใน Google Drive/OneDrive ไม่ถูกลบ (ลบเองได้ถ้าไม่ใช้แล้ว)', 'ลบ', 'btn-danger')) return;
+      busy(this, true, 'กำลังลบ...');
+      try { await API.call('deleteMaterial', { id: m.id }); UI.toast('ลบแล้ว', 'ok'); switchTab('docs'); }
+      catch (e) { UI.toast(e.message, 'err'); busy(this, false); }
     };
   }
 
@@ -183,7 +280,7 @@
     $$('#tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === t); });
     var pane = $('#pane');
     pane.innerHTML = UI.loadingHTML('กำลังโหลด...');
-    ({ overview: tabOverview, checkin: tabCheckin, assign: tabAssign, grade: tabGrade, students: tabStudents, terms: tabTerms })[t](pane);
+    ({ overview: tabOverview, checkin: tabCheckin, assign: tabAssign, grade: tabGrade, students: tabStudents, docs: tabDocs, terms: tabTerms })[t](pane);
   }
 
   function roomSelect(id, value, withAll) {
