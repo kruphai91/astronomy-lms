@@ -61,6 +61,119 @@
     setTerm(keep);
   }
 
+  /* ============================ เอกสารประกอบการสอน ============================
+   * PDF ดาวน์โหลด · สไลด์ (ใหญ่สุดเท่าที่จอแสดงได้ + เต็มจอ) · คลิป · ลิงก์
+   */
+  var docsCache = null;
+  async function renderDocs(lessonPick) {
+    main.innerHTML = '<div class="view view-wide stack">' + termBarHTML() + '<div class="card empty"><span class="spinner"></span><p>กำลังเปิดคลังเอกสาร...</p></div></div>';
+    try { docsCache = await API.call('materials'); }
+    catch (e) { main.innerHTML = '<div class="view"><div class="alert">' + icon('alert') + esc(e.message) + '</div></div>'; return; }
+    var t = curTerm() || {};
+    var list = docsCache.filter(function (m) { return !t.id || m.term === t.id; });
+    var plan = t.lessons || [], lessons = [];
+    plan.forEach(function (l) { if (list.some(function (m) { return m.lesson === l; })) lessons.push(l); });
+    list.forEach(function (m) { if (lessons.indexOf(m.lesson) < 0) lessons.push(m.lesson); });
+    var head = termBarHTML() + '<div><p class="eyebrow">Library · ' + termLabel() + '</p><h1>เอกสารประกอบการสอน</h1></div>';
+    if (!list.length) {
+      main.innerHTML = '<div class="view stack">' + head + '<div class="card empty">' + icon('telescope') + '<h2>ยังไม่มีเอกสาร</h2><p>ครูยังไม่ได้เพิ่มเอกสารในรายวิชานี้</p></div></div>';
+      return;
+    }
+    var cur = lessons.indexOf(lessonPick) >= 0 ? lessonPick : (lessons.indexOf(state.docLesson) >= 0 ? state.docLesson : lessons[0]);
+    state.docLesson = cur;
+    var items = list.filter(function (m) { return m.lesson === cur; });
+    var by = function (type) { return items.filter(function (m) { return m.type === type; }); };
+    var pdfs = by('pdf'), slides = by('slides'), vids = by('video'), links = by('link');
+    var chips = lessons.length > 1 ? '<div class="unit-bar">' + lessons.map(function (l) {
+      return '<a class="unit-chip' + (l === cur ? ' active' : '') + '" href="#/docs/' + encodeURIComponent(l) + '">' + esc(l || 'อื่น ๆ') + '</a>';
+    }).join('') + '</div>' : '';
+    var sec = function (ic, title, tag, body) {
+      return '<section><div class="sec-title">' + icon(ic) + '<h2>' + title + '</h2>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '</div>' + body + '</section>';
+    };
+    var html = '<div class="view view-wide stack">' + head + chips;
+    if (slides.length) {
+      html += sec('telescope', 'สไลด์ประกอบการสอน', 'เหมือนที่ครูเปิดในห้อง',
+        (slides.length > 1 ? '<div class="unit-bar slide-pick">' + slides.map(function (m, i) {
+          return '<button class="unit-chip' + (i ? '' : ' active') + '" data-slide="' + i + '">' + esc(m.title) + '</button>';
+        }).join('') + '</div>' : '') +
+        '<div class="slide-wrap"><div class="slide-stage" id="slideStage"></div></div>' +
+        '<div class="slide-bar"><b id="slideTitle"></b><span class="spacer"></span>' +
+          '<a class="btn btn-sm btn-ghost" id="slideOpen" target="_blank" rel="noopener">' + icon('send') + ' เปิดในแท็บใหม่</a>' +
+          '<button class="btn btn-sm btn-primary" id="slideFull">⛶ เต็มจอ</button></div>' +
+        '<p class="small muted" id="slideDesc"></p>');
+    }
+    if (pdfs.length) {
+      html += sec('book', 'เอกสารดาวน์โหลด', 'PDF', '<div class="doc-grid">' + pdfs.map(function (m) {
+        var md = UI.media(m.url);
+        return '<div class="card doc-card"><div class="doc-thumb">' + (md.thumb ? '<img loading="lazy" src="' + esc(md.thumb) + '" alt="" onerror="this.remove()">' : '') +
+          '<span class="pdf">PDF</span></div><div class="doc-meta"><h3>' + esc(m.title) + '</h3>' + (m.desc ? '<p>' + esc(m.desc) + '</p>' : '<p></p>') +
+          '<div class="row"><button class="btn btn-sm btn-primary" data-view="' + esc(m.id) + '">อ่านออนไลน์</button>' +
+          (md.download ? '<a class="btn btn-sm" href="' + esc(md.download) + '" target="_blank" rel="noopener" download>⬇ ดาวน์โหลด</a>' : '') + '</div></div></div>';
+      }).join('') + '</div>');
+    }
+    if (vids.length) {
+      html += sec('rocket', 'คลิปอนิเมชัน', 'ดูซ้ำได้', '<div class="vid-grid">' + vids.map(function (m) {
+        var md = UI.media(m.url);
+        return '<div class="vid">' + (md.video ? '<video src="' + esc(md.video) + '" controls playsinline preload="metadata"></video>' :
+          '<div class="vid-frame"><iframe src="' + esc(md.embed) + '" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="' + esc(m.title) + '"></iframe></div>') +
+          '<b>' + esc(m.title) + '</b>' + (m.desc ? '<small>' + esc(m.desc) + '</small>' : '') + '</div>';
+      }).join('') + '</div>');
+    }
+    if (links.length) {
+      html += sec('constellation', 'ลิงก์เพิ่มเติม', '', '<div class="doc-grid">' + links.map(function (m) {
+        return '<a class="card link-card" href="' + esc(UI.media(m.url).open) + '" target="_blank" rel="noopener"><b>' + esc(m.title) + '</b>' +
+          (m.desc ? '<small class="muted">' + esc(m.desc) + '</small>' : '') + '</a>';
+      }).join('') + '</div>');
+    }
+    main.innerHTML = html + '</div>';
+
+    function showSlide(i) {
+      var m = slides[i], md = UI.media(m.url);
+      $('#slideStage').innerHTML = md.embeddable ?
+        '<iframe src="' + esc(md.embed) + '" allow="autoplay; fullscreen" allowfullscreen title="' + esc(m.title) + '"></iframe>' :
+        '<div class="empty"><p>ลิงก์นี้เปิดในหน้าเว็บไม่ได้ — กด "เปิดในแท็บใหม่"</p></div>';
+      $('#slideTitle').textContent = m.title;
+      $('#slideDesc').textContent = m.desc || 'แตะที่สไลด์หรือใช้ปุ่มลูกศรเพื่อเลื่อนสไลด์ · กด "เต็มจอ" เพื่อดูใหญ่สุด';
+      $('#slideOpen').href = md.open;
+      $$('.slide-pick [data-slide]').forEach(function (b) { b.classList.toggle('active', +b.dataset.slide === i); });
+    }
+    if (slides.length) {
+      showSlide(0);
+      main.querySelectorAll('[data-slide]').forEach(function (b) { b.onclick = function () { showSlide(+b.dataset.slide); }; });
+      $('#slideFull').onclick = function () { mediaFull($('#slideStage iframe') && $('#slideStage iframe').src, $('#slideTitle').textContent, true); };
+    }
+    main.querySelectorAll('[data-view]').forEach(function (b) {
+      b.onclick = function () {
+        var m = pdfs.filter(function (x) { return x.id === b.dataset.view; })[0];
+        var md = UI.media(m.url);
+        mediaFull(md.embed, m.title, false, md.download);
+      };
+    });
+  }
+
+  /** เปิดเต็มจอ (สไลด์ 16:9 ขยายจนชนขอบจอ · PDF เต็มพื้นที่) — ใช้ Fullscreen API ถ้ามี ไม่มี (iPhone/LINE) ก็ขยายทับทั้งหน้า */
+  function mediaFull(src, title, isSlide, download) {
+    if (!src) return;
+    var ov = document.createElement('div');
+    ov.className = 'media-full' + (isSlide ? ' is-slide' : '');
+    ov.innerHTML = '<div class="mf-bar"><b>' + esc(title) + '</b><span class="spacer"></span>' +
+      (download ? '<a class="btn btn-sm" href="' + esc(download) + '" target="_blank" rel="noopener" download>⬇ ดาวน์โหลด</a>' : '') +
+      '<button class="btn btn-sm btn-ghost" data-close aria-label="ปิด">' + icon('x') + ' ปิด</button></div>' +
+      '<div class="mf-body"><div class="mf-frame"><iframe src="' + esc(src) + '" allow="autoplay; fullscreen" allowfullscreen title="' + esc(title) + '"></iframe></div></div>';
+    document.body.appendChild(ov);
+    document.body.classList.add('no-scroll');
+    var close = function () {
+      if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      ov.remove(); document.body.classList.remove('no-scroll');
+      document.removeEventListener('keydown', onKey);
+    };
+    var onKey = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    ov.querySelector('[data-close]').onclick = close;
+    ov.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && ov.isConnected && ov.dataset.fs) close(); });
+    if (ov.requestFullscreen) ov.requestFullscreen().then(function () { ov.dataset.fs = 1; }).catch(function () {});
+  }
+
   /* ============================ ภาคเรียน ============================ */
 
   function openTerm(id) {
@@ -115,6 +228,7 @@
     switch (page) {
       case 'checkin': return renderCheckin();
       case 'ws': return renderWorksheets(decodeURIComponent(parts[1] || ''));
+      case 'docs': return renderDocs(decodeURIComponent(parts[1] || ''));
       case 'tracker': return renderTracker();
       case 'grades': return renderGrades();
       default: return renderHome();
@@ -129,7 +243,7 @@
       '<span class="name">' + esc(s.name) + '</span><span class="muted">' + esc(s.room) + '</span>';
     $('#userChip').hidden = false;
     var items = [
-      ['home', 'home', 'หน้าหลัก'], ['checkin', 'checkin', 'เช็คอิน'], ['ws', 'book', 'ใบงาน'],
+      ['home', 'home', 'หน้าหลัก'], ['checkin', 'checkin', 'เช็คอิน'], ['ws', 'book', 'ใบงาน'], ['docs', 'telescope', 'เอกสาร'],
       ['tracker', 'list', 'ติดตามงาน'], ['grades', 'trophy', 'ผลการเรียน']
     ];
     var html = items.map(function (i) {

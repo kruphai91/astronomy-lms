@@ -158,7 +158,57 @@
     return '<div class="splash"><div><div class="orbit"><i></i></div><p class="muted">' + esc(text || 'กำลังเชื่อมต่อสถานีอวกาศ...') + '</p></div></div>';
   }
 
+  /**
+   * แปลงลิงก์ไฟล์เอกสาร → ลิงก์สำหรับฝัง/เปิด/ดาวน์โหลด/ภาพย่อ
+   * รองรับ Google Drive, Google Slides/Docs, OneDrive/SharePoint (ลิงก์ฝัง), YouTube และไฟล์ตรง (.pdf .mp4)
+   */
+  function media(url) {
+    var u = String(url || '').trim(), m, id;
+    var o = { url: u, embed: u, open: u, download: null, thumb: null, video: null, src: 'web', embeddable: true };
+    if ((m = u.match(/docs\.google\.com\/presentation\/d\/e\/([\w-]+)/))) {
+      o.src = 'gslides';
+      o.embed = 'https://docs.google.com/presentation/d/e/' + m[1] + '/embed?start=false&loop=false&delayms=60000';
+      o.open = 'https://docs.google.com/presentation/d/e/' + m[1] + '/pub?start=false&loop=false';
+    } else if ((m = u.match(/docs\.google\.com\/presentation\/d\/([\w-]{10,})/))) {
+      id = m[1]; o.src = 'gslides';
+      o.embed = 'https://docs.google.com/presentation/d/' + id + '/embed?start=false&loop=false&delayms=60000';
+      o.open = 'https://docs.google.com/presentation/d/' + id + '/present';
+      o.download = 'https://docs.google.com/presentation/d/' + id + '/export/pdf';
+      o.thumb = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800';
+    } else if ((m = u.match(/docs\.google\.com\/document\/d\/([\w-]{10,})/))) {
+      id = m[1]; o.src = 'gdocs';
+      o.embed = 'https://docs.google.com/document/d/' + id + '/preview';
+      o.open = 'https://docs.google.com/document/d/' + id + '/view';
+      o.download = 'https://docs.google.com/document/d/' + id + '/export?format=pdf';
+      o.thumb = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800';
+    } else if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/))) {
+      id = m[1]; o.src = 'drive';
+      o.embed = 'https://drive.google.com/file/d/' + id + '/preview';
+      o.open = 'https://drive.google.com/file/d/' + id + '/view';
+      o.download = 'https://drive.google.com/uc?export=download&id=' + id;
+      o.thumb = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800';
+    } else if ((m = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/))) {
+      o.src = 'youtube';
+      o.embed = 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0';
+      o.open = 'https://www.youtube.com/watch?v=' + m[1];
+      o.thumb = 'https://img.youtube.com/vi/' + m[1] + '/hqdefault.jpg';
+    } else if (/onedrive\.live\.com|sharepoint\.com|1drv\.ms|officeapps\.live\.com/.test(u)) {
+      o.src = 'office';
+      if (/onedrive\.live\.com\/redir/.test(u)) o.embed = u.replace('/redir', '/embed');
+      // ลิงก์แชร์ SharePoint ของโรงเรียน (Microsoft 365) → ขอแบบฝัง
+      else if (/sharepoint\.com\/:p:\//.test(u) && !/action=embedview/.test(u)) o.embed = u + (u.indexOf('?') >= 0 ? '&' : '?') + 'action=embedview';
+      // ลิงก์แชร์ธรรมดา (ไม่ใช่ลิงก์ฝัง) เปิดในหน้าเว็บนี้ไม่ได้ → ให้ครูใช้ "ฝัง (Embed)"
+      o.embeddable = /\/embed|action=embedview|embed=|wopiframe|officeapps/i.test(o.embed);
+    } else if (/\.(mp4|webm)(\?|$)/i.test(u)) {
+      o.src = 'file'; o.video = u; o.download = u;
+    } else if (/\.pdf(\?|$)/i.test(u)) {
+      o.src = 'file'; o.download = u;
+    }
+    return o;
+  }
+
   window.UI = {
+    media: media,
     icon: icon, esc: esc, fmtDate: fmtDate, fmtTime: fmtTime, relDue: relDue,
     stateChip: stateChip, STATE_TEXT: STATE_TEXT, toast: toast, modal: modal, confirm: confirmBox, loadingHTML: loadingHTML,
     armillary: armillary
