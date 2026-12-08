@@ -71,11 +71,14 @@
     catch (e) { main.innerHTML = '<div class="view"><div class="alert">' + icon('alert') + esc(e.message) + '</div></div>'; return; }
     var t = curTerm() || {};
     var list = docsCache.filter(function (m) { return !t.id || m.term === t.id; });
+    // วิดีโออธิบายใบงานของรายวิชานี้ (มาจากช่อง "วิดีโออธิบายใบงาน" ในใบงาน)
+    var wsVids = works().filter(function (i) { return UI.parseVideos(i.videos).length; });
+    var hasLesson = function (l) { return list.some(function (m) { return m.lesson === l; }) || wsVids.some(function (i) { return i.lesson === l; }); };
     var plan = t.lessons || [], lessons = [];
-    plan.forEach(function (l) { if (list.some(function (m) { return m.lesson === l; })) lessons.push(l); });
-    list.forEach(function (m) { if (lessons.indexOf(m.lesson) < 0) lessons.push(m.lesson); });
+    plan.forEach(function (l) { if (hasLesson(l)) lessons.push(l); });
+    list.concat(wsVids).forEach(function (m) { if (lessons.indexOf(m.lesson) < 0) lessons.push(m.lesson); });
     var head = termBarHTML() + '<div><p class="eyebrow">Library · ' + termLabel() + '</p><h1>เอกสารประกอบการสอน</h1></div>';
-    if (!list.length) {
+    if (!list.length && !wsVids.length) {
       main.innerHTML = '<div class="view stack">' + head + '<div class="card empty">' + icon('telescope') + '<h2>ยังไม่มีเอกสาร</h2><p>ครูยังไม่ได้เพิ่มเอกสารในรายวิชานี้</p></div></div>';
       return;
     }
@@ -117,6 +120,16 @@
         return '<div class="vid">' + (md.video ? '<video src="' + esc(md.video) + '" controls playsinline preload="metadata"></video>' :
           '<div class="vid-frame"><iframe src="' + esc(md.embed) + '" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="' + esc(m.title) + '"></iframe></div>') +
           '<b>' + esc(m.title) + '</b>' + (m.desc ? '<small>' + esc(m.desc) + '</small>' : '') + '</div>';
+      }).join('') + '</div>');
+    }
+    var wv = wsVids.filter(function (i) { return i.lesson === cur; });
+    if (wv.length) {
+      html += sec('book', 'วิดีโออธิบายใบงาน', 'สำหรับคนที่ไม่ได้มาเรียน', '<div class="vid-grid">' + wv.map(function (i) {
+        return UI.parseVideos(i.videos).map(function (c) {
+          return '<div class="vid"><div class="vid-frame"><iframe src="' + esc(c.media.embed) + '" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="' + esc(c.title) + '"></iframe></div>' +
+            '<b>' + esc(i.title) + '</b><small>' + esc(c.title) + (c.marks.length ? ' · ' + c.marks.map(function (m) { return UI.fmtSec(m.t) + ' ' + esc(m.label); }).join(' · ') : '') +
+            ' · <a href="#/ws/' + encodeURIComponent(i.id) + '">เปิดใบงาน →</a></small></div>';
+        }).join('');
       }).join('') + '</div>');
     }
     if (links.length) {
@@ -215,7 +228,7 @@
     window.scrollTo(0, 0);
     if (state.ws && state.ws.dirty) syncDraft(state.ws, false); // ออกจากหน้าใบงาน → เก็บร่างขึ้นออนไลน์ก่อน
     clearInterval(state.syncTimer);
-    if (page !== 'ws') state.ws = null;
+    if (page !== 'ws') { state.ws = null; closeDock(); }
     if (!state.report) return noTermHTMLRender();
     // ลิงก์ตรงไปใบงานของอีกเทอม → สลับเทอมให้อัตโนมัติ
     if (page === 'ws' && parts[1]) {
@@ -495,12 +508,78 @@
       '<div class="row-between"><h1 style="margin:0">' + esc(current.title) + '</h1>' + (current.required ? '<span class="badge-req">บังคับส่ง (ค้างส่ง = ร)</span>' : '') + '</div>' +
       '<div class="task-meta" id="wsMeta" style="margin-top:6px">' + UI.stateChip(current.state) +
       '<span>' + icon('clock') + ' ' + (current.due ? 'กำหนดส่ง ' + UI.fmtDate(current.due) + ' (' + UI.relDue(current.due) + ')' : 'ไม่มีกำหนดส่ง') + '</span>' +
-      '<span>' + icon('star') + ' คะแนนเต็ม ' + current.full + '</span></div></div>' +
+      '<span>' + icon('star') + ' คะแนนเต็ม ' + current.full + '</span></div>' +
+      (UI.parseVideos(current.videos).length ? '<button class="btn btn-sm btn-gold vbtn" id="btnVideo">▶ วิดีโออธิบายใบงาน' +
+        (UI.parseVideos(current.videos).length > 1 ? ' (' + UI.parseVideos(current.videos).length + ' คลิป)' : '') + '</button>' : '') + '</div>' +
       '<div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame" title="' + esc(current.title) + '"></iframe>' +
       '<div class="ws-loading" id="wsLoading"><div><div class="orbit"><i></i></div><p class="muted small">กำลังโหลดใบงาน...</p></div></div></div>' +
       '<div class="ws-toolbar" id="wsToolbar"><span class="muted small">กำลังเตรียมภารกิจ...</span></div>';
     wireSidebarToggle();
+    if ($('#btnVideo')) $('#btnVideo').onclick = function () { videoDock(current); };
+    if (state.dock && state.dock.dataset.ws !== current.id) closeDock();
     openWorksheet(current);
+  }
+
+  /* ---------- วิดีโออธิบายใบงาน: หน้าต่างลอย (คอม/iPad ลากย้าย/ขยายได้ · มือถือยึดด้านบน ย่อเก็บได้) ---------- */
+  function closeDock() { if (state.dock) { state.dock.remove(); state.dock = null; } }
+  function videoDock(item) {
+    var clips = UI.parseVideos(item.videos);
+    if (!clips.length) return;
+    if (state.dock && state.dock.dataset.ws === item.id) { state.dock.classList.remove('min'); return; }
+    closeDock();
+    var d = document.createElement('div');
+    d.className = 'vdock'; d.dataset.ws = item.id;
+    d.innerHTML = '<div class="vd-head" id="vdHead"><span class="vd-grip">⠿</span><b>' + esc(item.title) + '</b><span class="spacer"></span>' +
+      '<button class="vd-btn" id="vdMin" title="ย่อ/ขยาย" aria-label="ย่อหรือขยาย">—</button>' +
+      '<button class="vd-btn vd-big" id="vdBig" title="ขยายหน้าต่าง" aria-label="ขยายหน้าต่าง">⤢</button>' +
+      '<button class="vd-btn" id="vdClose" title="ปิด" aria-label="ปิด">✕</button></div>' +
+      '<div class="vd-body">' +
+      (clips.length > 1 ? '<div class="vd-tabs">' + clips.map(function (c, i) { return '<button data-clip="' + i + '">' + esc(c.title) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="vd-frame"><iframe id="vdFrame" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="วิดีโออธิบายใบงาน"></iframe></div>' +
+      '<div class="vd-marks" id="vdMarks"></div></div>';
+    document.body.appendChild(d);
+    state.dock = d;
+    var cur = 0;
+    function show(i, sec, play) {
+      cur = i;
+      var c = clips[i];
+      $('#vdFrame').src = UI.seekUrl(c.media.embed, sec || 0, !!play);
+      $$('.vd-tabs [data-clip]', d).forEach(function (b) { b.classList.toggle('active', +b.dataset.clip === i); });
+      $('#vdMarks').innerHTML = c.marks.length ? '<span class="small muted">ข้ามไป:</span>' + c.marks.map(function (m) {
+        return '<button data-t="' + m.t + '"><b>' + UI.fmtSec(m.t) + '</b> ' + esc(m.label) + '</button>';
+      }).join('') : '';
+    }
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-clip],[data-t]');
+      if (!b) return;
+      if (b.dataset.clip) show(+b.dataset.clip, 0, true); else show(cur, +b.dataset.t, true);
+    });
+    $('#vdClose').onclick = closeDock;
+    $('#vdMin').onclick = function () { d.classList.toggle('min'); };
+    $('#vdBig').onclick = function () { d.classList.toggle('big'); d.style.left = d.style.top = ''; };
+    // ลากย้ายจากแถบหัว (เฉพาะจอที่ไม่ใช่มือถือ)
+    var head = $('#vdHead'), sx, sy, ox, oy, drag = false;
+    head.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button') || window.innerWidth <= 720) return;
+      var r = d.getBoundingClientRect();
+      drag = true; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      d.classList.add('dragging'); head.setPointerCapture(e.pointerId);
+    });
+    head.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var x = Math.max(4, Math.min(window.innerWidth - d.offsetWidth - 4, ox + e.clientX - sx));
+      var y = Math.max(4, Math.min(window.innerHeight - 60, oy + e.clientY - sy));
+      d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.right = 'auto'; d.style.bottom = 'auto';
+    });
+    head.addEventListener('pointerup', function () { drag = false; d.classList.remove('dragging'); });
+    // หมุนจอ/ย่อหน้าต่าง: ถ้าหน้าต่างวิดีโอหลุดขอบ ให้กลับไปมุมขวาล่าง
+    var onResize = function () {
+      if (!d.isConnected) return window.removeEventListener('resize', onResize);
+      var r = d.getBoundingClientRect();
+      if (r.right > window.innerWidth || r.bottom > window.innerHeight || window.innerWidth <= 720) { d.style.left = d.style.top = d.style.right = d.style.bottom = ''; }
+    };
+    window.addEventListener('resize', onResize);
+    show(0, 0, true);
   }
 
   function wireSidebarToggle() {
