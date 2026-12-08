@@ -589,3 +589,33 @@ body.no-scroll { overflow: hidden; }
 .mat-prev { margin-top: 12px; }
 .mat-prev video, .mat-prev-frame { width: 100%; max-width: 760px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; position: relative; display: block; }
 .mat-prev-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* ===== วิดีโออธิบายใบงาน: หน้าต่างลอย ===== */
+.vbtn { margin-top: 10px; }
+.vdock { position: fixed; right: 20px; bottom: 96px; z-index: 120; width: min(440px, calc(100vw - 32px)); border-radius: 16px; overflow: hidden;
+  background: rgba(11,15,25,.96); border: 1px solid rgba(251,191,36,.45); box-shadow: 0 24px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; }
+.vdock.big { width: min(760px, calc(100vw - 32px)); }
+.vdock.dragging { opacity: .92; user-select: none; }
+.vd-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(251,191,36,.1); cursor: grab; touch-action: none; }
+.vd-head b { font-family: var(--font-head); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-grip { color: var(--text-dim); }
+.vd-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); background: rgba(17,24,39,.8); color: var(--text); cursor: pointer; flex: none; }
+.vd-btn:hover { border-color: var(--gold); }
+.vd-tabs, .vd-marks { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; scrollbar-width: thin; }
+.vd-tabs button, .vd-marks button { flex: none; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(17,24,39,.8); color: var(--text-dim); font: inherit; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.vd-tabs button.active { border-color: var(--gold); color: var(--gold); background: rgba(251,191,36,.12); }
+.vd-marks button b { color: var(--nebula); font-family: var(--font-head); margin-right: 2px; }
+.vd-marks button:hover { border-color: var(--nebula); color: var(--text); }
+.vd-marks .small { align-self: center; flex: none; }
+.vd-frame { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.vd-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.vd-marks:empty { display: none; }
+.vdock.min .vd-body { display: none; }
+@media (max-width: 1100px) { .vdock { bottom: calc(70px + env(safe-area-inset-bottom) + 70px); } .vd-big { display: none; } }
+/* มือถือ: ยึดใต้แถบหัว เต็มความกว้าง */
+@media (max-width: 720px) {
+  .vdock, .vdock.big { left: 0 !important; right: 0 !important; top: var(--header-h) !important; bottom: auto !important; width: auto; border-radius: 0 0 14px 14px; border-width: 0 0 1px; }
+  .vd-head { cursor: default; } .vd-grip { display: none; }
+}
+.vid-check { margin-top: 8px; font-size: .85rem; line-height: 1.7; }
+.vid-check .ok { color: var(--ok); } .vid-check .bad { color: var(--over); }

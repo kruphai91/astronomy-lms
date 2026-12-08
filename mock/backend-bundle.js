@@ -42,7 +42,7 @@ var HEADERS = {
   '2_CheckIn_Codes': ['รหัส_5_หลัก', 'ชั้น/ห้อง', 'วันที่/คาบ', 'เวลาเปิด', 'เวลาหมดอายุ', 'สถานะ', 'รหัสเทอม'],
   '3_Attendance': ['Timestamp', 'เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'รหัสคาบ', 'สถานะ'],
   '4_Assignments': ['รหัสใบงาน', 'บทเรียน', 'ชื่อใบงาน', 'ชื่อไฟล์_HTML', 'คะแนนเต็ม',
-    'บังคับส่ง_ติด_ร (TRUE/FALSE)', 'กำหนดส่งแยกห้อง (JSON)', 'รหัสเทอม', 'คะแนนส่งงาน (TRUE/FALSE)', 'หมวดคะแนน'],
+    'บังคับส่ง_ติด_ร (TRUE/FALSE)', 'กำหนดส่งแยกห้อง (JSON)', 'รหัสเทอม', 'คะแนนส่งงาน (TRUE/FALSE)', 'หมวดคะแนน', 'วิดีโออธิบายใบงาน (ลิงก์ YouTube บรรทัดละคลิป · จุดอธิบาย เช่น 2:30 ข้อ 1)'],
   '5_Submissions': ['Timestamp', 'รหัสใบงาน', 'เลขประจำตัว', 'ชั้น/ห้อง', 'JSON_คำตอบ',
     'คะแนนอัตโนมัติ', 'คะแนนครูตรวจ', 'สถานะส่ง (ตรงเวลา/ส่งช้า)', 'หมายเหตุ'],
   '6_Master_Scores': ['เลขประจำตัว', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'คะแนนเช็คชื่อ',
@@ -57,7 +57,7 @@ var C = {
   STU: { NO: 0, ID: 1, NAME: 2, ROOM: 3, LINE: 4 },
   CODE: { CODE: 0, ROOM: 1, PERIOD: 2, OPEN: 3, EXPIRE: 4, STATUS: 5, TERM: 6 },
   ATT: { TS: 0, ID: 1, NAME: 2, ROOM: 3, CODE: 4, STATUS: 5 },
-  ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6, TERM: 7, COMPLETE: 8, CAT: 9 },
+  ASG: { ID: 0, LESSON: 1, TITLE: 2, FILE: 3, FULL: 4, REQ: 5, DUE: 6, TERM: 7, COMPLETE: 8, CAT: 9, VIDEOS: 10 },
   SUB: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, AUTO: 5, TEACHER: 6, STATUS: 7, NOTE: 8 },
   DRAFT: { TS: 0, ASG: 1, ID: 2, ROOM: 3, ANS: 4, COUNT: 5 },
   TERM: { ID: 0, NAME: 1, SUB: 2, LESSONS: 3, OPEN: 4, WEIGHTS: 5 },
@@ -170,6 +170,7 @@ var ADMIN_ACTIONS = {
   adminMaterials: admMaterials_,
   saveMaterial: admSaveMaterial_,
   deleteMaterial: admDeleteMaterial_,
+  ytInfo: admYtInfo_,
   deleteAssignment: admDeleteAssignment_,
   importScores: admImportScores_,
   promote: admPromote_,
@@ -557,7 +558,7 @@ function computeReport_(s, asgs, subsMap, attSet, roomCodes, now, weights) {
     else state = (due && now > due) ? 'overdue' : 'todo';
     return {
       id: a.id, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required && !a.offline,
-      cat: a.cat, offline: a.offline,
+      cat: a.cat, offline: a.offline, videos: a.videos,
       due: iso_(due), state: state,
       score: sub ? finalScore_(sub, a) : null,
       submittedAt: sub ? iso_(toDate_(sub.ts)) : null,
@@ -746,7 +747,7 @@ function admInit_() {
     rooms: Object.keys(rooms).sort().map(function (r) { return { room: r, count: rooms[r] }; }),
     terms: terms_(),
     assignments: assignments_().map(function (a) {
-      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, complete: a.complete, cat: a.cat, offline: a.offline, keyTotal: keyTotal_(a.id), manual: needsReview_(a) };
+      return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, due: a.due, complete: a.complete, cat: a.cat, offline: a.offline, videos: a.videos, keyTotal: keyTotal_(a.id), manual: needsReview_(a) };
     }),
     sheetUrl: ss_().getUrl(),
     attendanceFull: CONFIG.ATTENDANCE_FULL_SCORE,
@@ -841,7 +842,7 @@ function admSaveAssignment_(p) {
   Object.keys(due).forEach(function (k) { if (!due[k]) delete due[k]; });
   var row = [id, str_(p.lesson), str_(p.title), str_(p.file), Number(p.full) || 0, !!p.required,
     Object.keys(due).length ? JSON.stringify(due) : '', p.term !== undefined ? termIdOrDefault_(p.term) : defaultTermId_(), !!p.complete,
-    catLabel_(catKey_(p.cat))];
+    catLabel_(catKey_(p.cat)), str_(p.videos)];
   return withLock_(function () {
     var sh = sh_(SHEET.ASG);
     var v = sh.getDataRange().getValues();
@@ -860,7 +861,8 @@ function admSaveAssignment_(p) {
         p.due !== undefined ? row[6] : cur[6],
         p.term !== undefined ? row[7] : (cur[7] === undefined ? '' : cur[7]),
         p.complete !== undefined ? row[8] : (cur[8] === undefined ? '' : cur[8]),
-        p.cat !== undefined ? row[9] : (cur[9] === undefined ? '' : cur[9])
+        p.cat !== undefined ? row[9] : (cur[9] === undefined ? '' : cur[9]),
+        p.videos !== undefined ? row[10] : (cur[10] === undefined ? '' : cur[10])
       ];
       sh.getRange(at, 1, 1, merged.length).setValues([merged]);
     } else {
@@ -1281,6 +1283,27 @@ function admSaveMaterial_(p) {
   });
 }
 
+/**
+ * ตรวจลิงก์ YouTube (คลิป/เพลย์ลิสต์) ผ่าน oEmbed: ได้ชื่อและภาพปก · บอกถ้าเป็น "ส่วนตัว" หรือปิดการฝัง
+ */
+function admYtInfo_(p) {
+  var url = str_(p.url);
+  if (!/youtube\.com|youtu\.be/.test(url)) return { ok: false, reason: 'notyoutube' };
+  try {
+    var res = UrlFetchApp.fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url), { muteHttpExceptions: true });
+    var code = res.getResponseCode();
+    if (code === 200) {
+      var j = JSON.parse(res.getContentText());
+      return { ok: true, title: j.title || '', thumb: j.thumbnail_url || '', author: j.author_name || '' };
+    }
+    if (code === 401 || code === 403) return { ok: false, reason: 'private', message: 'คลิปนี้ตั้งเป็น "ส่วนตัว" หรือปิดการฝังไว้ — ตั้งเป็น "ไม่เป็นสาธารณะ" และเปิด "อนุญาตให้ฝัง"' };
+    if (code === 404 || code === 400) return { ok: false, reason: 'notfound', message: 'ไม่พบคลิปนี้ ตรวจลิงก์อีกครั้ง' };
+    return { ok: false, reason: 'http' + code };
+  } catch (e) {
+    return { ok: false, reason: 'offline', message: 'ตรวจลิงก์ไม่ได้ตอนนี้ (บันทึกได้ตามปกติ)' };
+  }
+}
+
 function admDeleteMaterial_(p) {
   var id = str_(p.id);
   return withLock_(function () {
@@ -1345,7 +1368,7 @@ function assignments_() {
       id: str_(r[C.ASG.ID]), lesson: str_(r[C.ASG.LESSON]) || 'ทั่วไป', title: str_(r[C.ASG.TITLE]),
       file: str_(r[C.ASG.FILE]), full: Number(r[C.ASG.FULL]) || 0, required: bool_(r[C.ASG.REQ]),
       due: parseDue_(r[C.ASG.DUE]), term: str_(r[C.ASG.TERM]), complete: bool_(r[C.ASG.COMPLETE]),
-      cat: catKey_(r[C.ASG.CAT]), offline: !str_(r[C.ASG.FILE]), row: i + 2
+      cat: catKey_(r[C.ASG.CAT]), offline: !str_(r[C.ASG.FILE]), videos: str_(r[C.ASG.VIDEOS]), row: i + 2
     };
   }).filter(function (a) { return a.id; });
   var def = defaultTermId_();
@@ -1485,7 +1508,7 @@ function findAssignment_(id) {
 }
 
 function publicAssignment_(a, room) {
-  return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, complete: a.complete, cat: a.cat, offline: a.offline, due: iso_(dueFor_(a, room)) };
+  return { id: a.id, term: a.term, lesson: a.lesson, title: a.title, file: a.file, full: a.full, required: a.required, complete: a.complete, cat: a.cat, offline: a.offline, videos: a.videos, due: iso_(dueFor_(a, room)) };
 }
 
 /** ใบงานนี้มอบหมายให้ห้องนี้ไหม: JSON ว่าง = ทุกห้อง, มี "default" = ทุกห้อง, ไม่งั้นต้องมีชื่อห้อง */
@@ -1776,7 +1799,7 @@ function setup() {
     var sh = ss.getSheetByName(x[0]);
     if (!str_(sh.getRange(1, x[1] + 1).getValue())) sh.getRange(1, x[1] + 1).setValue(x[2]).setFontWeight('bold');
   });
-  [[SHEET.ASG, C.ASG.CAT, 'หมวดคะแนน']].forEach(function (x) {
+  [[SHEET.ASG, C.ASG.CAT, 'หมวดคะแนน'], [SHEET.ASG, C.ASG.VIDEOS, HEADERS[SHEET.ASG][C.ASG.VIDEOS]]].forEach(function (x) {
     var sh = ss.getSheetByName(x[0]);
     if (!str_(sh.getRange(1, x[1] + 1).getValue())) sh.getRange(1, x[1] + 1).setValue(x[2]).setFontWeight('bold');
   });

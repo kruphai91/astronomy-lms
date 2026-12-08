@@ -187,9 +187,16 @@
       o.open = 'https://drive.google.com/file/d/' + id + '/view';
       o.download = 'https://drive.google.com/uc?export=download&id=' + id;
       o.thumb = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800';
+    } else if (/youtube\.com\/playlist/.test(u) && (m = u.match(/[?&]list=([\w-]+)/))) {
+      o.src = 'youtube'; o.playlist = true;
+      o.embed = 'https://www.youtube-nocookie.com/embed/videoseries?list=' + m[1] + '&rel=0';
+      o.open = 'https://www.youtube.com/playlist?list=' + m[1];
     } else if ((m = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/))) {
       o.src = 'youtube';
-      o.embed = 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0';
+      var lst = u.match(/[?&]list=([\w-]+)/);
+      o.embed = 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0' + (lst ? '&list=' + lst[1] : '');
+      var st = u.match(/[?&]t=(\d+)/);
+      if (st) o.embed += '&start=' + st[1];
       o.open = 'https://www.youtube.com/watch?v=' + m[1];
       o.thumb = 'https://img.youtube.com/vi/' + m[1] + '/hqdefault.jpg';
     } else if (/onedrive\.live\.com|sharepoint\.com|1drv\.ms|officeapps\.live\.com/.test(u)) {
@@ -207,8 +214,43 @@
     return o;
   }
 
+  /**
+   * อ่านช่อง "วิดีโออธิบายใบงาน" (หลายคลิป): บรรทัดลิงก์ = คลิปใหม่ ("ลิงก์ | ชื่อคลิป")
+   * บรรทัดเวลา เช่น "2:30 ข้อ 1–3" = จุดอธิบายของคลิปก่อนหน้า
+   */
+  function parseVideos(text) {
+    var clips = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var u = line.match(/https?:\/\/\S+/);
+      if (u) {
+        var rest = line.replace(u[0], '').replace(/^[\s|:\-–]+/, '').trim();
+        clips.push({ url: u[0], title: rest, marks: [], media: media(u[0]) });
+        return;
+      }
+      var t = line.match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s*[-–:.]?\s*(.*)$/);
+      if (t && clips.length) {
+        var sec = (+(t[1] || 0)) * 3600 + (+t[2]) * 60 + (+t[3]);
+        clips[clips.length - 1].marks.push({ t: sec, label: t[4] || line.split(/\s+/)[0] });
+      }
+    });
+    clips.forEach(function (c, i) { if (!c.title) c.title = clips.length > 1 ? 'คลิปที่ ' + (i + 1) : 'วิดีโออธิบาย'; });
+    return clips;
+  }
+
+  /** เวลาเป็น m:ss */
+  function fmtSec(s) { var m = Math.floor(s / 60), x = s % 60; return (m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+
+  /** URL คลิปที่เริ่มที่วินาทีที่กำหนด */
+  function seekUrl(embed, sec, autoplay) {
+    var e = embed.replace(/([?&])(start|autoplay)=\d+/g, '$1').replace(/[?&]+$/, '').replace('?&', '?');
+    var j = e.indexOf('?') >= 0 ? '&' : '?';
+    return e + (sec ? j + 'start=' + sec : '') + (autoplay ? (sec ? '&' : j) + 'autoplay=1' : '');
+  }
+
   window.UI = {
-    media: media,
+    media: media, parseVideos: parseVideos, fmtSec: fmtSec, seekUrl: seekUrl,
     icon: icon, esc: esc, fmtDate: fmtDate, fmtTime: fmtTime, relDue: relDue,
     stateChip: stateChip, STATE_TEXT: STATE_TEXT, toast: toast, modal: modal, confirm: confirmBox, loadingHTML: loadingHTML,
     armillary: armillary

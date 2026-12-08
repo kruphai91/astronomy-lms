@@ -102,7 +102,7 @@
   var MAT_HELP = {
     pdf: 'Google Drive: อัปโหลด PDF → คลิกขวา → แชร์ → "ทุกคนที่มีลิงก์" ดูได้ → คัดลอกลิงก์',
     slides: 'PowerPoint บนเว็บ (OneDrive/Microsoft 365): เปิดไฟล์ → แชร์ → ฝัง (Embed) → คัดลอกโค้ดฝังทั้งหมดมาวาง · หรือ Google Slides: ไฟล์ → แชร์ → เผยแพร่ไปยังเว็บ → คัดลอกลิงก์',
-    video: 'Google Drive (แชร์ "ทุกคนที่มีลิงก์") หรือ YouTube (ตั้งเป็น "ไม่เป็นสาธารณะ" ได้)',
+    video: 'YouTube: ตั้งเป็น "ไม่เป็นสาธารณะ" → แชร์ → คัดลอกลิงก์ (ลิงก์เพลย์ลิสต์ได้ด้วย = รวมทุกคลิปในเพลย์ลิสต์) · หรือ Google Drive',
     link: 'ลิงก์เว็บไซต์ใดก็ได้ เช่น แบบจำลอง NASA, Stellarium Web'
   };
   async function tabDocs(pane) {
@@ -166,6 +166,19 @@
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     var help = function () { $('#mHelp').textContent = MAT_HELP[$('#mType').value]; };
     $('#mType').onchange = help; help();
+    // วางลิงก์ YouTube → ดึงชื่อคลิป/เพลย์ลิสต์ให้ และเตือนถ้าเป็น "ส่วนตัว"
+    $('#mUrl').addEventListener('change', async function () {
+      var u = url();
+      if (!/youtube\.com|youtu\.be/.test(u)) return;
+      if ($('#mType').value === 'pdf') { $('#mType').value = 'video'; help(); }
+      $('#mHelp').textContent = 'กำลังตรวจลิงก์ YouTube...';
+      var info = await API.call('ytInfo', { url: u }).catch(function () { return { ok: false, reason: 'offline' }; });
+      if (info.ok) {
+        if (!$('#mTitle').value.trim()) $('#mTitle').value = info.title;
+        $('#mHelp').innerHTML = '<span style="color:var(--ok)">✓ ใช้ได้: ' + esc(info.title) + '</span>';
+      } else if (info.reason === 'offline') help();
+      else $('#mHelp').innerHTML = '<span style="color:var(--over)">✗ ' + esc(info.message || 'ตรวจลิงก์ไม่ได้') + '</span>';
+    });
     var url = function () {
       var v = $('#mUrl').value.trim(), f = v.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i);
       return f ? f[1].replace(/&amp;/g, '&') : v;
@@ -523,7 +536,7 @@
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>หมวด</th><th>บทเรียน</th><th>ชื่อใบงาน</th><th>ไฟล์</th><th class="num">เต็ม</th><th>บังคับ</th><th>กำหนดส่ง</th><th></th></tr></thead><tbody>' +
       list.map(function (a, i) {
         var dues = Object.keys(a.due || {}).map(function (k) { return '<div class="small"><b>' + esc(k === 'default' ? 'ทุกห้อง' : k) + '</b> ' + esc(a.due[k]) + '</div>'; }).join('') || '<span class="muted small">ทุกห้อง ไม่มีกำหนด</span>';
-        return '<tr><td class="mono">' + esc(a.id) + '</td><td class="small">' + esc(catName(a.cat)) + '</td><td>' + esc(a.lesson) + '</td><td>' + esc(a.title) + (a.complete ? ' <span class="chip done">คะแนนส่งงาน</span>' : a.manual ? ' <span class="chip review">มีอัตนัย</span>' : '') + '</td>' +
+        return '<tr><td class="mono">' + esc(a.id) + '</td><td class="small">' + esc(catName(a.cat)) + '</td><td>' + esc(a.lesson) + '</td><td>' + esc(a.title) + (UI.parseVideos(a.videos).length ? ' <span class="chip plain review" title="มีวิดีโออธิบาย">▶ ' + UI.parseVideos(a.videos).length + '</span>' : '') + (a.complete ? ' <span class="chip done">คะแนนส่งงาน</span>' : a.manual ? ' <span class="chip review">มีอัตนัย</span>' : '') + '</td>' +
           '<td class="small muted">' + (a.offline ? '<span class="chip plain todo">คะแนนนอกระบบ</span>' : esc(a.file)) + '</td><td class="num">' + a.full + (a.keyTotal && a.keyTotal !== a.full && !a.complete ? '<br><small class="muted">แปลงจาก ' + a.keyTotal + '</small>' : '') + '</td><td>' + (a.required ? '<span class="badge-req">บังคับ</span>' : '-') + '</td><td>' + dues + '</td>' +
           '<td><button class="btn btn-sm" data-edit="' + i + '">' + icon('edit') + ' แก้ไข</button></td></tr>';
       }).join('') + '</tbody></table></div>' +
@@ -557,6 +570,10 @@
       '<datalist id="lessonList">' + allLessons.map(function (l) { return '<option value="' + esc(l) + '">'; }).join('') + '</datalist></label>' +
       '<label class="field"><span>ชื่อใบงาน</span><input class="input" id="fTitle" value="' + esc(a.title) + '"></label>' +
       '<label class="field"><span>ชื่อไฟล์ HTML <small class="muted">(เว้นว่าง = คะแนนนอกระบบ เช่น สอบ)</small></span><input class="input" id="fFile" value="' + esc(a.file) + '" placeholder="ws03-solar-system.html"></label>' +
+      '<label class="field" style="grid-column:1/-1"><span>วิดีโออธิบายใบงาน <small class="muted">(ไม่ใส่ก็ได้ · ลิงก์ YouTube บรรทัดละคลิป · บรรทัดเวลาใต้ลิงก์ = จุดอธิบาย)</small></span>' +
+        '<textarea class="input" id="fVideos" rows="4" placeholder="https://youtu.be/xxxxxxxxxxx | อธิบายภาพรวม&#10;0:00 ภาพรวมใบงาน&#10;2:30 ข้อ 1–3 วาดวงรี&#10;https://youtu.be/yyyyyyyyyyy | ข้อ 4–5" style="font-family:var(--font-mono,monospace);font-size:.88rem">' + esc(a.videos || '') + '</textarea>' +
+        '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm" id="fVidCheck">' + icon('check') + ' ตรวจลิงก์ + เติมชื่อคลิป</button><span class="small muted" id="fVidNote"></span></div>' +
+        '<div id="fVidList" class="vid-check"></div></label>' +
       '<label class="field"><span>คะแนนเต็ม' + (a.keyTotal ? ' <small class="muted">(เฉลยคิดเต็ม ' + a.keyTotal + ' · ตั้งต่างได้ ระบบแปลงให้)</small>' : '') + '</span><input class="input" type="number" min="0" step="any" id="fFull" value="' + esc(a.full) + '"></label>' +
       '<label class="field switch"><input type="checkbox" id="fReq"' + (a.required ? ' checked' : '') + '><span style="margin:0">บังคับส่ง (ค้าง = ติด ร)</span></label>' +
       '<label class="field switch"><input type="checkbox" id="fComplete"' + (a.complete ? ' checked' : '') + '><span style="margin:0">ให้คะแนนเต็มเมื่อส่ง (ไม่คิดถูก-ผิด)</span></label></div>' +
@@ -572,12 +589,36 @@
       var d = {};
       $$('[data-due]').forEach(function (inp) { if (inp.value) d[inp.dataset.due] = inp.value.replace('T', ' '); });
       var payload = { id: $('#fId').value.trim(), term: $('#fTerm').value, cat: $('#fCat').value, lesson: $('#fLesson').value.trim(), title: $('#fTitle').value.trim(), file: $('#fFile').value.trim(),
-        full: +$('#fFull').value, required: $('#fReq').checked, complete: $('#fComplete').checked, due: d };
+        full: +$('#fFull').value, required: $('#fReq').checked, complete: $('#fComplete').checked, videos: $('#fVideos').value.trim(), due: d };
       if (!payload.id || !payload.title) return UI.toast('กรอกรหัสและชื่อรายการให้ครบ', 'err');
       if (!payload.file && !await UI.confirm('ไม่มีไฟล์ใบงาน', 'บันทึกเป็น<b>คะแนนนอกระบบ</b> (เช่น สอบกลางภาค) — นักเรียนเห็นเฉพาะในหน้าผลการเรียน ครูใส่คะแนนด้วยปุ่มนำเข้าคะแนน หรือกรอกรายคนในแท็บตรวจงาน', 'บันทึก')) return;
       busy(this, true, 'กำลังบันทึก...');
       try { await API.call('saveAssignment', payload); UI.toast('บันทึกใบงานแล้ว', 'ok'); switchTab('assign'); }
       catch (e) { UI.toast(e.message, 'err'); busy(this, false); }
+    };
+    $('#fVidCheck').onclick = async function () {
+      var lines = $('#fVideos').value.split(/\r?\n/);
+      var clips = UI.parseVideos(lines.join('\n'));
+      if (!clips.length) { $('#fVidNote').textContent = 'ยังไม่มีลิงก์ YouTube'; $('#fVidList').innerHTML = ''; return; }
+      busy(this, true, 'กำลังตรวจ...');
+      var out = [], bad = 0;
+      for (var i = 0; i < lines.length; i++) {
+        var u = lines[i].match(/https?:\/\/\S+/);
+        if (!u) continue;
+        var info = await API.call('ytInfo', { url: u[0] }).catch(function () { return { ok: false, reason: 'offline' }; });
+        var hasTitle = lines[i].replace(u[0], '').replace(/^[\s|:\-–]+/, '').trim();
+        if (info.ok && !hasTitle && info.title) lines[i] = u[0] + ' | ' + info.title;
+        if (!info.ok && info.reason !== 'offline') bad++;
+        out.push('<div class="' + (info.ok ? 'ok' : info.reason === 'offline' ? '' : 'bad') + '">' + (info.ok ? '✓ ' : info.reason === 'offline' ? '• ' : '✗ ') +
+          esc(info.ok ? info.title : u[0]) + (info.ok ? '' : ' — ' + esc(info.message || (info.reason === 'notyoutube' ? 'ไม่ใช่ลิงก์ YouTube (ใช้ได้ถ้าเป็นลิงก์ฝังอื่น)' : 'ตรวจไม่ได้'))) + '</div>');
+      }
+      $('#fVideos').value = lines.join('\n');
+      clips = UI.parseVideos($('#fVideos').value);
+      $('#fVidList').innerHTML = out.join('') + '<div class="small muted" style="margin-top:4px">' + clips.map(function (c) {
+        return '▶ ' + esc(c.title) + (c.marks.length ? ' (' + c.marks.map(function (m) { return UI.fmtSec(m.t) + ' ' + esc(m.label); }).join(', ') + ')' : '');
+      }).join('<br>') + '</div>';
+      $('#fVidNote').textContent = bad ? 'มี ' + bad + ' ลิงก์ที่นักเรียนดูไม่ได้ — แก้ใน YouTube Studio' : 'พบ ' + clips.length + ' คลิป';
+      busy(this, false);
     };
     if ($('#fDelete')) $('#fDelete').onclick = async function () {
       if (!await UI.confirm('ลบใบงาน ' + esc(a.id + ' ' + a.title) + '?',
